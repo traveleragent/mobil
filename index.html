@@ -231,7 +231,7 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
   .g-info{grid-template-columns:1fr}
   .g-arrow{width:40px;height:48px;margin-top:-24px}
   .g-name{right:16px;bottom:12px}
-  .garage{height:auto;min-height:0}
+  .garage{height:auto;min-height:100vh;min-height:100dvh}
   .g-down{display:none}
   .stage{flex:none;height:56vh;min-height:300px}
 }
@@ -240,14 +240,18 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
   header h1{font-size:1.6rem}
   .group b{width:100%}
 }
+body{background:var(--g-bg)}
+#infoWrap{background:var(--bg)}
 /* ===== Tampilan HP ===== */
 .mcards{display:none}
 @media (max-width:640px){
   .g-top{flex-direction:column;align-items:stretch;gap:10px;padding-top:12px}
   .g-right{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:2px max(16px,env(safe-area-inset-right,0px)) 2px max(16px,env(safe-area-inset-left,0px))}
   .g-right::-webkit-scrollbar{display:none}
-  .brands{flex-wrap:nowrap;flex:none}
-  .brand{min-height:36px;padding:0 13px;font-size:.74rem;flex:none}
+  .g-right{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .brands{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:1 1 100%;gap:4px}
+  .brand{min-height:34px;padding:0 2px;font-size:.6rem;letter-spacing:.03em;transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand span{transform:none}
   .g-right .g-ghost,.g-right .g-fs{flex:none;min-height:36px;padding:0 11px;font-size:.68rem;white-space:nowrap}
   .g-badge{top:6px}.g-count{top:6px}
   .stage{height:46vh;min-height:260px;margin-top:0}
@@ -295,11 +299,12 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
 <body>
 <section class="garage" aria-labelledby="h-pilih" id="garage">
     <div class="g-top">
-      <h2 class="g-title" id="h-pilih"><b>Garasi</b> · Banding Ukuran Mobil</h2>
+      <h2 class="g-title" id="h-pilih"><b>Garasi</b> · Showroom 3D</h2>
       <div class="g-right">
         <div class="brands" role="tablist" aria-label="Merek" id="brands"></div>
-        <button type="button" class="g-ghost" id="gNew">+ Tambah mobil</button>
+        <button type="button" class="g-ghost" id="gNew" hidden>+ Tambah mobil</button>
         <button type="button" class="g-ghost danger" id="gDel" hidden></button>
+        <button type="button" class="g-fs" id="gInfo">ⓘ Info</button>
         <button type="button" class="g-fs" id="gFs" hidden>⛶ Layar penuh</button>
       </div>
     </div>
@@ -310,7 +315,6 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
       <div class="g-load" id="gLoad" hidden>Memuat model 3D</div>
       <button type="button" class="g-arrow prev" id="gPrev" aria-label="Mobil sebelumnya">‹</button>
       <button type="button" class="g-arrow next" id="gNext" aria-label="Mobil berikutnya">›</button>
-      <a class="g-down" href="#bandingkan">↓ Perbandingan</a>
       <div class="g-name" aria-live="polite">
         <div class="g-brand" id="gBrand"></div>
         <div class="g-car" id="gCar"></div>
@@ -321,21 +325,14 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
       <dl class="stats" id="gStats"></dl>
       <div class="g-side">
         <div class="g-colors" id="gColors" hidden></div>
-        <button type="button" class="g-btn" id="gAdd"><span></span></button>
+        <button type="button" class="g-btn" id="gAdd" hidden><span></span></button>
         <p class="g-msg" id="gMsg" aria-live="polite"></p>
-        <p class="cmp-h" id="cmpH"></p>
-        <ul class="cmps" id="cmps"></ul>
+        <p class="cmp-h" id="cmpH" hidden></p>
+        <ul class="cmps" id="cmps" hidden></ul>
       </div>
     </div>
     <div class="g-strip" id="gStrip" aria-label="Daftar mobil"></div>
   </section>
-
-<div class="wrap">
-  <header id="bandingkan">
-    <h1>Banding Ukuran Mobil</h1>
-    <p>Pilih mobil di garasi, masukkan sampai 4 mobil ke perbandingan, lalu cek ukurannya dan apakah muat di gang dan garasimu.</p>
-  </header>
-
 
   <dialog class="adddlg" id="addDlg" aria-labelledby="adTitle">
     <form id="addForm" novalidate>
@@ -387,42 +384,7 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
       </div>
     </form>
   </dialog>
-
-  <section aria-labelledby="h-ukuran">
-    <h2 id="h-ukuran">Ukuran dari atas</h2>
-    <p class="hint">Skala sama untuk semua mobil. Penggaris dalam meter.</p>
-    <div class="tabs" role="tablist" aria-label="Tampilan">
-      <button class="tab" role="tab" id="tab-tumpuk" data-view="tumpuk">Ditumpuk</button>
-      <button class="tab" role="tab" id="tab-berjajar" data-view="berjajar">Berjajar</button>
-      <button class="tab" role="tab" id="tab-3d" data-view="3d">3D</button>
-    </div>
-    <div class="vizbox" id="viz"></div>
-    <p class="hint" id="hint3d" hidden>Geser untuk memutar, cubit atau scroll untuk zoom. Mobil berjajar dengan bagian belakang sejajar. Civic RS e:HEV, Civic Type R (FL5), City Sedan, City Hatchback RS, Brio RS, Accord, e:N1, HR-V, Camry, dan BYD Seal memakai model 3D asli (versi ringan) dan muncul setelah selesai dimuat. Model besar seperti Camry butuh beberapa detik. Mobil lain masih model sederhana dengan panjang, lebar, dan jarak sumbu roda sesuai data. Tinggi yang tidak ada di data diperkirakan menurut jenis mobil.</p>
-    <div id="viz3d" hidden></div>
-    <ul class="legend" id="legend"></ul>
-  </section>
-
-  <section aria-labelledby="h-tabel">
-    <h2 id="h-tabel">Selisih ukuran</h2>
-    <div class="tablewrap" id="tabel"></div>
-  </section>
-
-  <section aria-labelledby="h-rumah">
-    <h2 id="h-rumah">Muat di rumahmu?</h2>
-    <p class="hint">Atur lebar gang di titik tersempit dan panjang tempat parkir. Aturan kasar: sisa lebar minimal 1 m (sekitar 50 cm tiap sisi) supaya aman, dan parkir butuh sisa sekitar 50 cm di panjangnya.</p>
-    <div class="controls">
-      <div class="ctl">
-        <label for="gang">Lebar gang <output id="gangOut"></output></label>
-        <input type="range" id="gang" min="2" max="5" step="0.1">
-      </div>
-      <div class="ctl">
-        <label for="halaman">Panjang tempat parkir <output id="halOut"></output></label>
-        <input type="range" id="halaman" min="4" max="7" step="0.1">
-      </div>
-    </div>
-    <div id="rumah"></div>
-  </section>
-
+<div class="wrap" id="infoWrap" hidden>
   <section aria-labelledby="h-catatan">
     <h2 id="h-catatan">Catatan data</h2>
     <ul class="notes" id="h-catatan">
@@ -436,6 +398,7 @@ dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
       <li>Model 3D e:N1: dari file glTF (Verge3D) yang kamu kirim, digabung jadi satu. Warna dan bahan disamakan dengan configurator 3D Honda Indonesia. Warna resmi di Indonesia: Platinum White Pearl dan Obsidian Blue.</li>
       <li>Model 3D City Hatchback RS, Accord, dan Brio RS: dari file glTF (Verge3D) yang kamu kirim, digabung jadi satu. Warna dan bahan disamakan dengan configurator 3D Honda Indonesia.</li>
       <li>Interior City Sedan, City Hatchback RS, Brio RS, Accord, dan e:N1 adalah interior sederhana buatan (kursi, dasbor, setir kanan, konsol), bukan interior asli Honda, karena model dari configurator Honda tidak punya interior. Kacanya dibuat gelap pekat sehingga bagian dalam tidak terlihat.</li>
+      <li>Model 3D Corolla Altis E140: dari file OBJ (3ds Max, 2013) yang kamu kirim, diubah ke GLB dan diberi bahan yang disamakan dengan foto Altis asli.</li>
       <li>Model 3D HR-V: "Honda HRV" oleh timadrianh di Sketchfab, lisensi CC BY 4.0 (sudah diperkecil dan diwarnai ulang). Bentuknya HR-V generasi 1, ukurannya disesuaikan ke data HR-V terbaru.</li>
       <li>Tinggi bodi memengaruhi kabel, kanopi, dan dahan di gang. Ground clearance menentukan aman tidaknya polisi tidur.</li>
     </ul>
@@ -458,6 +421,7 @@ const CARS=[
   {id:'accord',brand:'Honda',name:'Accord RS e:HEV',p:4962,l:1862,t:1449,wb:2830,gc:138,pr:[970.9,972.9]},
   {id:'vios',brand:'Toyota',name:'Vios',p:4410,l:1740,t:1480,wb:2620,gc:160,pr:[375.8,389.2]},
   {id:'altis',brand:'Toyota',name:'Corolla Altis',p:4630,l:1780,t:1435,wb:2700,gc:null,pr:[585.8,646.6]},
+  {id:'altis-e140',brand:'Toyota',name:'Corolla Altis E140 (bekas)',p:4540,l:1760,t:1465,wb:2600,gc:null,pr:[124,145],used:true,note:'Generasi 2010–2013; harga iklan bekas OTO.com Des 2026. Ukuran perkiraan, cek brosur'},
   {id:'cross',brand:'Toyota',name:'Corolla Cross',p:4460,l:1825,t:null,wb:null,gc:161,pr:[605.5,646.5]},
   {id:'camry',brand:'Toyota',name:'Camry (XV80)',p:4920,l:1840,t:1445,wb:2825,gc:null,pr:[820.4,977.2],note:'2.5 V bensin Rp 820 jt, HEV Rp 977 jt OTR Jakarta'},
   {id:'innova',brand:'Toyota',name:'Innova Zenix',p:4755,l:1850,t:1795,wb:null,gc:185,pr:[437.3,483.9]},
@@ -467,7 +431,7 @@ const CARS=[
   {id:'ioniq6',brand:'Hyundai',name:'Hyundai Ioniq 6',p:4855,l:1880,t:null,wb:null,gc:null,pr:[1220,1240]}
 ];
 const BY=Object.fromEntries(CARS.map(c=>[c.id,c]));
-const TYPE={'civic-rs':'hatch','civic-fk8':'hatch','city-hb':'hatch','city-sedan':'sedan','hrv':'suv','brio':'hatch','en1':'suv','accord':'sedan','vios':'sedan','altis':'sedan','cross':'suv','camry':'sedan','innova':'mpv','pajero':'suv','seal':'hatch','ioniq5':'suv','ioniq6':'sedan'};
+const TYPE={'civic-rs':'hatch','civic-fk8':'hatch','city-hb':'hatch','city-sedan':'sedan','hrv':'suv','brio':'hatch','en1':'suv','accord':'sedan','vios':'sedan','altis':'sedan','cross':'suv','camry':'sedan','altis-e140':'sedan','innova':'mpv','pajero':'suv','seal':'hatch','ioniq5':'suv','ioniq6':'sedan'};
 const MAX=4, KEY='banding-mobil-v1';
 const PAINT={};
 let S={sel:['civic-rs','camry','hrv'],view:'tumpuk',gang:3.0,halaman:5.0,brand:'Honda',cur:'civic-rs'};
@@ -553,7 +517,7 @@ function renderGarage(resetCam){
   const cur=$('gStrip').querySelector('[aria-current="true"]');
   if(cur){const st=$('gStrip'),l=cur.offsetLeft-st.offsetLeft,r=l+cur.offsetWidth;if(l<st.scrollLeft)st.scrollLeft=l-16;else if(r>st.scrollLeft+st.clientWidth)st.scrollLeft=r-st.clientWidth+16;}
   const rc=REAL[c.id];
-  $('gDel').hidden=!(rc&&rc.custom);
+  $('gDel').hidden=true;
   if(rc&&rc.custom) $('gDel').textContent=rc.replaces?'Hapus model 3D buatanmu':'Hapus mobil ini';
   renderStage(resetCam);
 }
@@ -631,7 +595,7 @@ function renderStage(resetCam){
   if(resetCam!==false){const a=G3.camera.aspect, hf=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(16))*a), d=Math.max(7.2,2.9/Math.tan(hf/2)+1.2);G3.camera.position.set(d*0.69,d*0.24,d*0.69);G3.controls.target.set(0,0.62,0);G3.controls.autoRotate=true;}
   G3.size(); G3.controls.update();
 }
-function onRealLoaded(){ if(S.view==='3d') render3d(); renderStage(false); }
+function onRealLoaded(){ renderStage(false); }
 
 // Siluet mobil tampak atas: belakang di kiri, depan di kanan. Panjang L dan lebar W mengikuti skala.
 function carSVG(x,y,L,W,color,type,detail,wb,p){
@@ -812,6 +776,7 @@ const REAL={
   'city-hb':{url:'city-hb.json',L:4.5212,W:1.8627,H:1.5853,y0:-0.0009,min:-2.1571,front:'z',paint:/^Body_Paint$/,colors:[{n:'Hijau (bawaan configurator)',c:'#9DBE1E'},{n:'Phoenix Orange Pearl',c:'#CF4F10'},{n:'Ignite Red Metallic',c:'#B8000A'},{n:'Lunar Silver Metallic',c:'#AEB6BA'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Platinum White Pearl',c:'#EAEAE6'},{n:'Crystal Black Pearl',c:'#0B0B0C'}]},
   'accord':{url:'accord.json',L:4.9603,W:1.8641,H:1.4718,y0:0.0112,min:-2.4696,front:'z',paint:/^Body_Paint$/,colors:[{n:'Ignite Red Metallic',c:'#C40B12'},{n:'Platinum White Pearl',c:'#EAEAE6'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Crystal Black Pearl',c:'#0C0C0D'}]},
   'brio':{url:'brio.json',L:3.8773,W:1.8089,H:1.4939,y0:-0.0083,min:-1.9494,front:'z',paint:/^Body_Paint$/,over:['Black_paint'],colors:[{n:'Electric Lime Metallic',c:'#C8DC22'},{n:'Stellar Diamond Pearl',c:'#E6E7E4'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Rallye Red',c:'#B5121B'},{n:'Phoenix Orange Pearl',c:'#E0661A'},{n:'Taffeta White',c:'#F0F0EE'},{n:'Crystal Black Pearl',c:'#0C0C0D'}]},
+  'altis-e140':{url:'altis-e140.json',L:4.5098,W:1.7542,H:1.4372,min:-2.2446,front:'z',paint:/^Body_Paint$/,colors:[{n:'Silver Metallic',c:'#B9BCC0'},{n:'Putih',c:'#ECECEA'},{n:'Abu-abu Metalik',c:'#5A5E62'},{n:'Hitam',c:'#0C0C0D'}]},
   'hrv':{url:'hrv.json',L:40.795,W:16.629,H:15.683,min:-20.3928,front:'z',paint:/^Matte__FF808$/}
 };
 const realCache={};
@@ -1219,7 +1184,7 @@ function renderRumah(){
   }).join('');
 }
 
-function renderCompare(){drawViz();renderLegend();renderTable();renderRumah();}
+function renderCompare(){} // bagian perbandingan sudah dihapus
 function renderAll(){renderGarage(true);renderCompare();}
 
 $('brands').addEventListener('click',e=>{const b=e.target.closest('.brand');if(!b)return;S.brand=b.dataset.brand;goCar(brandCars(S.brand)[0].id);});
@@ -1245,13 +1210,10 @@ $('gPrev').addEventListener('click',()=>step(-1));
 $('gNext').addEventListener('click',()=>step(1));
 $('gStrip').addEventListener('click',e=>{const b=e.target.closest('.g-card');if(b)goCar(b.dataset.id);});
 $('gAdd').addEventListener('click',()=>toggleCompare(S.cur));
+$('gInfo').addEventListener('click',()=>{const w=$('infoWrap');w.hidden=!w.hidden;$('gInfo').textContent=w.hidden?'ⓘ Info':'✕ Tutup info';if(!w.hidden)w.scrollIntoView({behavior:'smooth'});});
 $('gColors').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(!b)return;PAINT[S.cur]=+b.dataset.ci;renderGarage(false);});
 $('cmps').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)toggleCompare(b.dataset.rm);});
 $('stage3d').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);});
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.view;save();drawViz();}));
-$('gang').addEventListener('input',e=>{S.gang=parseFloat(e.target.value);save();renderRumah();});
-$('halaman').addEventListener('input',e=>{S.halaman=parseFloat(e.target.value);save();renderRumah();});
-$('gang').value=S.gang;$('halaman').value=S.halaman;
 computeBrands();
 renderAll();
 loadCustomCars();
