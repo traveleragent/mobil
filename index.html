@@ -1,0 +1,1316 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banding Ukuran Mobil</title>
+<meta name="description" content="Garasi 3D untuk membandingkan ukuran mobil dan cek muat di gang dan garasi.">
+<meta property="og:title" content="Banding Ukuran Mobil">
+<meta property="og:image" content="thumb.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: satu kolom lebar 920px. Pemilih mobil di atas, gambar ukuran tampak atas, tabel selisih, lalu cek gang dan garasi. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --fg:#121C26; --muted:#5B6B7A; --line:#D5DCE3;
+  --accent:#0B6BCB; --wall:#C9D1D9; --road:#FFFFFF;
+  --c1:#0B6BCB; --c2:#E0731A; --c3:#0E9384; --c4:#B5338A;
+  --good:#1F7A46; --warn:#9A6200; --bad:#B3321F;
+  --font-head:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --font-body:"Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F161D; --surface:#17212B; --fg:#E6EDF3; --muted:#93A4B4; --line:#2A3846;
+    --accent:#5AA7F5; --wall:#2B3947; --road:#17212B;
+    --c1:#5AA7F5; --c2:#F29A4B; --c3:#3CC7B4; --c4:#E070BC;
+    --good:#4CC38A; --warn:#F0B84F; --bad:#F07A6E;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F161D; --surface:#17212B; --fg:#E6EDF3; --muted:#93A4B4; --line:#2A3846;
+  --accent:#5AA7F5; --wall:#2B3947; --road:#17212B;
+  --c1:#5AA7F5; --c2:#F29A4B; --c3:#3CC7B4; --c4:#E070BC;
+  --good:#4CC38A; --warn:#F0B84F; --bad:#F07A6E;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:15px; line-height:1.5;
+  padding:0;
+}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;
+  padding-block:24px 40px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px))}
+header h1{font-family:var(--font-head);font-weight:700;font-size:1.9rem;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+h2{font-family:var(--font-head);font-weight:500;font-size:1.05rem;margin:0 0 4px}
+.hint{color:var(--muted);font-size:.85rem;margin:0 0 12px}
+.groups{display:flex;flex-direction:column;gap:10px}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.group b{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:64px;flex:none}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);
+  border-radius:999px;padding:6px 12px;font:500 .85rem var(--font-body);cursor:pointer;min-height:36px;
+}
+.chip:hover{border-color:var(--muted)}
+.chip:focus-visible,.tab:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip[aria-pressed="true"]{background:var(--surface);border-color:var(--fg);font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:transparent;border:1.5px solid var(--muted);flex:none}
+.status{margin:12px 0 0;font-size:.85rem;color:var(--muted);min-height:1.3em}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 12px}
+.tab{background:var(--bg);color:var(--muted);border:0;padding:8px 14px;font:500 .85rem var(--font-body);cursor:pointer;min-height:36px}
+.tab+.tab{border-left:1px solid var(--line)}
+.tab[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+.vizbox{overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:420px}
+.svg-t{fill:var(--fg);font:600 13px var(--font-body)}
+.svg-m{fill:var(--muted);font:11px var(--font-body)}
+.svg-tick{stroke:var(--muted);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;padding:0;list-style:none}
+#viz3d{height:400px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);position:relative}
+#viz3d canvas{display:block;width:100%;height:100%}
+#viz3d .msg{padding:16px;color:var(--muted);font-size:.9rem}
+.legend li{display:flex;align-items:center;gap:8px;font-size:.85rem;min-width:0}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.legend span.n{font-weight:600}
+.legend span.d{color:var(--muted);font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:480px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:.9rem}
+thead th{font-family:var(--font-head);font-weight:500;white-space:nowrap}
+tbody th{color:var(--muted);font-weight:500;white-space:nowrap}
+.ref{display:block;font:500 .7rem var(--font-body);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.delta{display:block;font-size:.75rem;color:var(--muted)}
+.empty{color:var(--muted)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:16px}
+.ctl label{display:flex;justify-content:space-between;font-weight:500;font-size:.9rem;margin-bottom:6px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 170px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row .nm{font-weight:600;font-size:.9rem;min-width:0}
+.row .nm small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+.lane{position:relative;height:34px;background:var(--wall);border-radius:6px;overflow:hidden}
+.road{position:absolute;top:0;bottom:0;background:var(--road)}
+.carbar{position:absolute;top:6px;bottom:6px;border-radius:4px;opacity:.9}
+.res{font-size:.85rem;min-width:0}
+.pill{display:inline-block;font-weight:600;font-size:.8rem;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor}
+.pill.ok{color:var(--good)} .pill.pas{color:var(--warn)} .pill.sempit,.pill.tidak{color:var(--bad)}
+.res .sub{display:block;color:var(--muted);margin-top:3px;font-size:.78rem}
+.notes{color:var(--muted);font-size:.8rem;margin:0;padding-left:18px}
+.notes li+li{margin-top:3px}
+/* ===== Garasi ala game balap: panggung gelap, tetap gelap di tema terang maupun gelap ===== */
+:root{
+  --g-bg:#07090D; --g-glow:#18212E; --g-panel:#0D1219; --g-line:#202A37; --g-fg:#EEF3F8; --g-muted:#8B99AA;
+  --g-accent:#35D0FF; --g-hot:#FF4141; --g-on-accent:#04121A;
+}
+.garage{padding:0;overflow:hidden;border:0;border-radius:0;color:var(--g-fg);
+  height:100vh;height:100dvh;min-height:600px;display:flex;flex-direction:column;
+  background:radial-gradient(130% 75% at 50% 28%,var(--g-glow) 0%,var(--g-bg) 68%)}
+.g-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.g-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g-fs{min-height:38px;border:1px solid var(--g-line);background:transparent;color:var(--g-muted);cursor:pointer;padding:0 12px;font:700 .72rem var(--font-head);letter-spacing:.14em;text-transform:uppercase}
+.g-fs:hover{color:var(--g-accent);border-color:var(--g-accent)}
+.g-fs:focus-visible{outline:2px solid var(--g-accent);outline-offset:3px}
+.g-down{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:700 .62rem var(--font-head);letter-spacing:.2em;color:var(--g-muted);text-transform:uppercase;text-decoration:none;pointer-events:auto}
+.g-down:hover{color:var(--g-accent)}
+.g-title{font:700 .72rem var(--font-head);letter-spacing:.22em;text-transform:uppercase;color:var(--g-muted);margin:0}
+.g-title b{color:var(--g-accent);font-weight:700}
+.brands{display:flex;gap:6px;flex-wrap:wrap}
+.brand{border:1px solid var(--g-line);background:transparent;color:var(--g-muted);cursor:pointer;min-height:38px;
+  padding:0 16px;font:700 .8rem var(--font-head);letter-spacing:.14em;text-transform:uppercase;transform:skewX(-14deg)}
+.brand span{display:inline-block;transform:skewX(14deg)}
+.brand:hover{color:var(--g-fg);border-color:var(--g-muted)}
+.brand[aria-selected="true"]{background:var(--g-accent);border-color:var(--g-accent);color:var(--g-on-accent)}
+.brand:focus-visible,.g-arrow:focus-visible,.g-card:focus-visible,.g-btn:focus-visible,.cmp button:focus-visible{outline:2px solid var(--g-accent);outline-offset:3px}
+.stage{position:relative;flex:1 1 auto;min-height:260px;margin-top:6px}
+#stage3d{position:absolute;inset:0}
+#stage3d canvas{display:block;width:100%;height:100%;touch-action:none}
+.g-name{position:absolute;left:16px;bottom:14px;right:80px;pointer-events:none;min-width:0}
+.g-brand{font:700 .72rem var(--font-head);letter-spacing:.24em;text-transform:uppercase;color:var(--g-accent)}
+.g-car{font:700 clamp(1.5rem,4.6vw,2.5rem)/1.05 var(--font-head);font-style:italic;text-transform:uppercase;letter-spacing:-.01em;margin:4px 0 6px;
+  text-shadow:0 2px 18px rgba(0,0,0,.6);overflow-wrap:anywhere}
+.g-price{font:600 1rem var(--font-body);font-variant-numeric:tabular-nums}
+.g-price small{display:block;color:var(--g-muted);font-weight:400;font-size:.78rem;margin-top:2px}
+.g-count{position:absolute;right:16px;top:12px;font:700 .8rem var(--font-head);letter-spacing:.12em;color:var(--g-muted);font-variant-numeric:tabular-nums}
+.g-count b{color:var(--g-fg)}
+.g-badge{position:absolute;left:16px;top:12px;font:700 .66rem var(--font-head);letter-spacing:.18em;text-transform:uppercase;
+  padding:4px 10px;border:1px solid var(--g-accent);color:var(--g-accent);transform:skewX(-14deg)}
+.g-badge span{display:inline-block;transform:skewX(14deg)}
+.g-badge.simple{border-color:var(--g-line);color:var(--g-muted)}
+.g-arrow{position:absolute;top:50%;width:46px;height:56px;margin-top:-28px;border:1px solid var(--g-line);background:rgba(7,9,13,.55);
+  color:var(--g-fg);font:700 1.4rem var(--font-head);cursor:pointer;transform:skewX(-14deg)}
+.g-arrow:hover{border-color:var(--g-accent);color:var(--g-accent)}
+.g-arrow.prev{left:12px}.g-arrow.next{right:12px}
+.g-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font:700 .78rem var(--font-head);letter-spacing:.2em;text-transform:uppercase;color:var(--g-muted)}
+.g-load[hidden]{display:none}
+.g-load::before{content:"";width:18px;height:18px;margin-right:10px;border:2px solid var(--g-line);border-top-color:var(--g-accent);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.g-info{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--g-line);background:rgba(7,9,13,.55)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin:0;align-content:start}
+.stat{min-width:0}
+.stat dt{display:flex;justify-content:space-between;gap:8px;font:600 .68rem var(--font-head);letter-spacing:.16em;text-transform:uppercase;color:var(--g-muted)}
+.stat dt b{font:600 .82rem var(--font-body);letter-spacing:0;text-transform:none;color:var(--g-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat dd{margin:6px 0 0;height:8px;background:var(--g-line);position:relative;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px)}
+.stat dd i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--g-accent),var(--g-fg));transition:width .45s ease}
+.stat.na dd i{width:0!important}
+.g-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.g-btn{min-height:46px;border:1px solid var(--g-accent);background:var(--g-accent);color:var(--g-on-accent);cursor:pointer;
+  font:700 .85rem var(--font-head);letter-spacing:.16em;text-transform:uppercase;transform:skewX(-10deg)}
+.g-btn span{display:inline-block;transform:skewX(10deg)}
+.g-btn.on{background:transparent;color:var(--g-accent)}
+.g-btn:disabled{opacity:.45;cursor:not-allowed}
+.g-colors{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g-colors .lab{font:600 .68rem var(--font-head);letter-spacing:.16em;text-transform:uppercase;color:var(--g-muted);margin-right:2px}
+.g-colors .nm{font-size:.8rem;color:var(--g-fg)}
+.swb{width:30px;height:30px;border-radius:50%;border:2px solid var(--g-line);cursor:pointer;padding:0}
+.swb[aria-pressed="true"]{border-color:var(--g-accent);box-shadow:inset 0 0 0 2px var(--g-bg)}
+.swb:focus-visible{outline:2px solid var(--g-accent);outline-offset:2px}
+.g-msg{font-size:.8rem;color:var(--g-muted);min-height:1.2em;margin:0}
+.cmp-h{font:700 .68rem var(--font-head);letter-spacing:.16em;text-transform:uppercase;color:var(--g-muted);margin:0}
+.cmps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.cmp{display:flex;align-items:center;gap:6px;border:1px solid var(--g-line);padding:3px 4px 3px 10px;font-size:.8rem;min-width:0}
+.cmp .sw{width:10px;height:10px;border-radius:2px}
+.cmp button{border:0;background:transparent;color:var(--g-muted);cursor:pointer;width:28px;height:28px;font-size:1rem;line-height:1}
+.cmp button:hover{color:var(--g-hot)}
+.g-strip{display:flex;gap:8px;overflow-x:auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));flex:none;border-top:1px solid var(--g-line);scroll-snap-type:x proximity}
+.g-card{flex:0 0 auto;min-width:148px;max-width:200px;text-align:left;border:1px solid var(--g-line);background:var(--g-panel);color:var(--g-fg);
+  padding:10px 30px 10px 12px;cursor:pointer;scroll-snap-align:start;position:relative}
+.g-card:hover{border-color:var(--g-muted)}
+.g-card[aria-current="true"]{border-color:var(--g-accent);box-shadow:inset 0 -3px 0 var(--g-accent)}
+.g-card b{display:block;font:700 .9rem var(--font-head);font-style:italic;text-transform:uppercase;line-height:1.15}
+.g-card small{display:block;color:var(--g-muted);font-size:.74rem;margin-top:4px;font-variant-numeric:tabular-nums}
+.g-card .tag{position:absolute;right:8px;top:8px;font:700 .58rem var(--font-head);letter-spacing:.14em;color:var(--g-accent)}
+.g-card .inc{position:absolute;left:0;top:0;bottom:0;width:4px}
+/* Tambah mobil sendiri */
+.g-tools{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}
+.g-ghost{min-height:40px;border:1px dashed var(--g-muted);background:transparent;color:var(--g-fg);cursor:pointer;padding:0 16px;
+  font:700 .78rem var(--font-head);letter-spacing:.14em;text-transform:uppercase}
+.g-ghost:hover{border-color:var(--g-accent);color:var(--g-accent)}
+.g-ghost.danger:hover{border-color:var(--g-hot);color:var(--g-hot)}
+.g-ghost:focus-visible{outline:2px solid var(--g-accent);outline-offset:3px}
+dialog.adddlg{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--g-line);
+  background:var(--g-bg);color:var(--g-fg);overflow:auto}
+dialog.adddlg::backdrop{background:rgba(0,0,0,.7)}
+.ad-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--g-line)}
+.ad-head h3{margin:0;font:700 1rem var(--font-head);letter-spacing:.14em;text-transform:uppercase}
+.ad-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px}
+.ad-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld>span{font:600 .66rem var(--font-head);letter-spacing:.14em;text-transform:uppercase;color:var(--g-muted)}
+.fld input,.fld select{min-height:38px;border:1px solid var(--g-line);background:var(--g-panel);color:var(--g-fg);padding:0 10px;font:500 .9rem var(--font-body);width:100%}
+.fld input[type=file]{padding:6px 10px}
+.fld input:focus-visible,.fld select:focus-visible{outline:2px solid var(--g-accent);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#prev3d{position:relative;height:250px;border:1px solid var(--g-line);background:radial-gradient(120% 90% at 50% 40%,var(--g-glow),var(--g-bg) 70%)}
+#prev3d canvas{display:block;width:100%;height:100%}
+.pv-front{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:700 .72rem var(--font-head);letter-spacing:.16em;color:var(--g-hot);pointer-events:none}
+.pv-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--g-muted);font-size:.85rem}
+.ad-note{font-size:.8rem;color:var(--g-muted);margin:0}
+.ad-note b{color:var(--g-fg)}
+.ad-err{font-size:.85rem;color:var(--g-hot);margin:0;min-height:1.2em}
+.ad-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
+.ad-foot .g-btn{padding:0 20px}
+@media (max-width:700px){.ad-body{grid-template-columns:1fr}}
+@media (min-width:900px){
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 22px}
+  .g-info{padding-block:12px}
+  .g-strip{padding-block:10px 12px}
+}
+@media (min-width:1100px){
+  .g-info{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .g-car{font-size:3rem}
+}
+@media (max-width:640px){
+  .g-info{grid-template-columns:1fr}
+  .g-arrow{width:40px;height:48px;margin-top:-24px}
+  .g-name{right:16px;bottom:12px}
+  .garage{height:auto;min-height:100vh;min-height:100dvh}
+  .g-down{display:none}
+  .stage{flex:none;height:56vh;min-height:300px}
+}
+@media (max-width:640px){
+  .row{grid-template-columns:1fr}
+  header h1{font-size:1.6rem}
+  .group b{width:100%}
+}
+body{background:var(--g-bg)}
+#infoWrap{background:var(--bg)}
+/* ===== Tampilan HP ===== */
+.mcards{display:none}
+@media (max-width:640px){
+  .g-top{flex-direction:column;align-items:stretch;gap:10px;padding-top:12px}
+  .g-right{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:2px max(16px,env(safe-area-inset-right,0px)) 2px max(16px,env(safe-area-inset-left,0px))}
+  .g-right::-webkit-scrollbar{display:none}
+  .g-right{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .brands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 100%;gap:4px}
+  .brand{min-height:32px;padding:0 2px;font-size:.62rem;letter-spacing:.03em;transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand span{transform:none}
+  .g-right .g-ghost,.g-right .g-fs{flex:none;min-height:36px;padding:0 11px;font-size:.68rem;white-space:nowrap}
+  .g-badge{top:6px}.g-count{top:6px}
+  .stage{height:46vh;min-height:260px;margin-top:0}
+  .g-arrow{width:36px;height:44px;margin-top:-22px;font-size:1.1rem}
+  .g-arrow.prev{left:6px}.g-arrow.next{right:6px}
+  .g-down{display:none}
+  .g-name{bottom:8px}
+  .g-car{font-size:1.55rem}
+  .g-info{gap:14px;padding-top:12px;padding-bottom:12px}
+  .stats{gap:10px 14px}
+  .stat dt{font-size:.6rem;letter-spacing:.1em}
+  .stat dt b{font-size:.78rem}
+  .g-colors{gap:6px}
+  .swb{width:34px;height:34px}
+  .g-colors .nm{flex-basis:100%;font-size:.78rem}
+  .g-btn{min-height:48px}
+  .g-strip{scroll-padding-left:16px}
+  .g-card{min-width:132px;padding:8px 26px 8px 10px}
+  .g-card b{font-size:.82rem}
+  header h1{font-size:1.45rem}
+  section{padding:14px}
+  svg{min-width:0}
+  .tabs{display:flex}.tab{flex:1}
+  .tablewrap table{display:none}
+  .mcards{display:flex;flex-direction:column;gap:10px}
+  .mcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .mcard h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:600 .95rem var(--font-head)}
+  .mcard h3 .ref{display:inline;margin-left:auto}
+  .mcard dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:.85rem;font-variant-numeric:tabular-nums}
+  .mcard dt{color:var(--muted)}
+  .mcard dd{margin:0;text-align:right}
+  .mcard dd .delta{display:inline;margin-left:6px}
+  .row{gap:8px}
+  .lane{height:30px}
+  dialog.adddlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0}
+  #prev3d{height:200px}
+  .three{grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .ad-foot{position:sticky;bottom:0;background:var(--g-bg);padding-top:10px;border-top:1px solid var(--g-line)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<section class="garage" aria-labelledby="h-pilih" id="garage">
+    <div class="g-top">
+      <h2 class="g-title" id="h-pilih"><b>Garasi</b> · Showroom 3D</h2>
+      <div class="g-right">
+        <div class="brands" role="tablist" aria-label="Merek" id="brands"></div>
+        <button type="button" class="g-ghost" id="gNew" hidden>+ Tambah mobil</button>
+        <button type="button" class="g-ghost danger" id="gDel" hidden></button>
+        <button type="button" class="g-fs" id="gInfo">ⓘ Info</button>
+        <button type="button" class="g-fs" id="gFs" hidden>⛶ Layar penuh</button>
+      </div>
+    </div>
+    <div class="stage">
+      <div id="stage3d"></div>
+      <div class="g-badge" id="gBadge"><span></span></div>
+      <div class="g-count" id="gCount"></div>
+      <div class="g-load" id="gLoad" hidden>Memuat model 3D</div>
+      <button type="button" class="g-arrow prev" id="gPrev" aria-label="Mobil sebelumnya">‹</button>
+      <button type="button" class="g-arrow next" id="gNext" aria-label="Mobil berikutnya">›</button>
+      <div class="g-name" aria-live="polite">
+        <div class="g-brand" id="gBrand"></div>
+        <div class="g-car" id="gCar"></div>
+        <div class="g-price" id="gPrice"></div>
+      </div>
+    </div>
+    <div class="g-info">
+      <dl class="stats" id="gStats"></dl>
+      <div class="g-side">
+        <div class="g-colors" id="gColors" hidden></div>
+        <button type="button" class="g-btn" id="gAdd" hidden><span></span></button>
+        <p class="g-msg" id="gMsg" aria-live="polite"></p>
+        <p class="cmp-h" id="cmpH" hidden></p>
+        <ul class="cmps" id="cmps" hidden></ul>
+      </div>
+    </div>
+    <div class="g-strip" id="gStrip" aria-label="Daftar mobil"></div>
+  </section>
+
+  <dialog class="adddlg" id="addDlg" aria-labelledby="adTitle">
+    <form id="addForm" novalidate>
+      <div class="ad-head">
+        <h3 id="adTitle">Tambah mobil</h3>
+        <button type="button" class="g-ghost" id="adClose" aria-label="Tutup">✕</button>
+      </div>
+      <div class="ad-body">
+        <div class="ad-col">
+          <label class="fld"><span>1. File model 3D (.glb)</span><input type="file" id="fGlb" accept=".glb,model/gltf-binary"></label>
+          <div id="prev3d"><div class="pv-empty" id="pvEmpty">Pilih file .glb untuk melihat modelnya di sini.</div><div class="pv-front" id="pvFront" hidden>DEPAN →</div></div>
+          <div class="two">
+            <label class="fld"><span>2. Arah depan model</span>
+              <select id="fFront"><option value="+z">Putaran 1</option><option value="+x">Putaran 2</option><option value="-z">Putaran 3</option><option value="-x">Putaran 4</option></select></label>
+            <label class="fld"><span>3. Cat bodi</span><select id="fPaint"></select></label>
+          </div>
+          <p class="ad-note">Atur <b>Arah depan</b> sampai moncong mobil menghadap tulisan <b>DEPAN →</b>. Untuk <b>Cat bodi</b>, pilih bagian yang berubah jadi <b>merah muda</b> di seluruh bodi; bagian ini diwarnai ulang saat dibandingkan.</p>
+          <p class="ad-note" id="pvInfo"></p>
+        </div>
+        <div class="ad-col">
+          <label class="fld"><span>Untuk mobil</span><select id="fFor"></select></label>
+          <div class="two">
+            <label class="fld"><span>Merek</span><input id="fBrand" list="brandList" autocomplete="off" placeholder="mis. Mazda"></label>
+            <label class="fld"><span>Nama / tipe</span><input id="fName" autocomplete="off" placeholder="mis. CX-5"></label>
+          </div>
+          <datalist id="brandList"><option value="Honda"><option value="Toyota"><option value="Mitsubishi"><option value="Suzuki"><option value="Daihatsu"><option value="Mazda"><option value="Nissan"><option value="Hyundai"><option value="Wuling"><option value="BYD"><option value="Chery"><option value="Wuling"><option value="Kia"></datalist>
+          <label class="fld"><span>Jenis bodi</span><select id="fType"><option value="sedan">Sedan</option><option value="hatch">Hatchback</option><option value="suv">SUV</option><option value="mpv">MPV</option></select></label>
+          <div class="three">
+            <label class="fld"><span>Panjang mm</span><input id="fP" type="number" inputmode="numeric" min="2000" max="7000"></label>
+            <label class="fld"><span>Lebar mm</span><input id="fL" type="number" inputmode="numeric" min="1200" max="2500"></label>
+            <label class="fld"><span>Tinggi mm</span><input id="fT" type="number" inputmode="numeric" min="1000" max="2500"></label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>Jarak sumbu roda mm</span><input id="fWb" type="number" inputmode="numeric"></label>
+            <label class="fld"><span>Ground clearance mm</span><input id="fGc" type="number" inputmode="numeric"></label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>Harga dari (juta Rp)</span><input id="fPr1" type="number" inputmode="decimal" step="0.1"></label>
+            <label class="fld"><span>Harga sampai (juta Rp)</span><input id="fPr2" type="number" inputmode="decimal" step="0.1"></label>
+          </div>
+          <label class="fld"><span>Catatan (boleh kosong)</span><input id="fNote" autocomplete="off" placeholder="mis. harga OTR Jakarta, Des 2026"></label>
+          <p class="ad-note">Isi <b>Panjang</b> dulu: perkiraan lebar dan tinggi dari bentuk model muncul samar di kolomnya dan dipakai kalau kolom dibiarkan kosong. Angka perkiraan ini bisa meleset 5–10%, jadi samakan dengan brosur.</p>
+        </div>
+      </div>
+      <p class="ad-err" id="adErr" role="alert" style="padding:0 16px"></p>
+      <div class="ad-foot">
+        <button type="button" class="g-ghost" id="adCancel">Batal</button>
+        <button type="submit" class="g-btn" id="adSave"><span>Simpan</span></button>
+      </div>
+    </form>
+  </dialog>
+<div class="wrap" id="infoWrap" hidden>
+  <section aria-labelledby="h-catatan">
+    <h2 id="h-catatan">Catatan data</h2>
+    <ul class="notes" id="h-catatan">
+      <li>Ukuran dari situs spesifikasi dan brosur di Indonesia. Tanda – berarti angkanya tidak ada atau tidak jelas di sumber.</li>
+      <li>Harga baru adalah kisaran OTR Jakarta dan bisa berubah. Harga bekas dari iklan. Cek dealer sebelum memutuskan.</li>
+      <li>Panjang HR-V di sumber tertulis 4.330 sampai 4.385 mm, dipakai angka tengah 4.340 mm.</li>
+      <li>Model 3D Civic Type R: "2023 Honda Civic Type R" oleh Ddiaz Design di Sketchfab, lisensi CC BY-NC-SA 4.0 (non-komersial).</li>
+      <li>Model 3D Camry: "2025 Toyota Camry (XV80) Hybrid" oleh Ddiaz Design di Sketchfab, lisensi CC BY-NC-SA 4.0 (non-komersial).</li>
+      <li>Model 3D BYD Seal: "2024 BYD Seal" oleh Ddiaz Design di Sketchfab, lisensi CC BY-NC-SA 4.0 (non-komersial).</li>
+      <li>Model 3D City Sedan: dari file glTF (Verge3D) yang kamu kirim, digabung jadi satu. Warna dan bahan tiap bagian disamakan dengan configurator 3D Honda Indonesia, termasuk 3 pilihan warna bodinya.</li>
+      <li>Model 3D e:N1: dari file glTF (Verge3D) yang kamu kirim, digabung jadi satu. Warna dan bahan disamakan dengan configurator 3D Honda Indonesia. Warna resmi di Indonesia: Platinum White Pearl dan Obsidian Blue.</li>
+      <li>Model 3D City Hatchback RS, Accord, dan Brio RS: dari file glTF (Verge3D) yang kamu kirim, digabung jadi satu. Warna dan bahan disamakan dengan configurator 3D Honda Indonesia.</li>
+      <li>Interior City Sedan, City Hatchback RS, Brio RS, Accord, dan e:N1 adalah interior sederhana buatan (kursi, dasbor, setir kanan, konsol), bukan interior asli Honda, karena model dari configurator Honda tidak punya interior. Kacanya dibuat gelap pekat sehingga bagian dalam tidak terlihat.</li>
+      <li>Model 3D Corolla Altis E140: dari file OBJ (3ds Max, 2013) yang kamu kirim, diubah ke GLB dan diberi bahan yang disamakan dengan foto Altis asli.</li>
+      <li>Model 3D HR-V: "Honda HRV" oleh timadrianh di Sketchfab, lisensi CC BY 4.0 (sudah diperkecil dan diwarnai ulang). Bentuknya HR-V generasi 1, ukurannya disesuaikan ke data HR-V terbaru.</li>
+      <li>Tinggi bodi memengaruhi kabel, kanopi, dan dahan di gang. Ground clearance menentukan aman tidaknya polisi tidur.</li>
+    </ul>
+  </section>
+</div>
+
+<script src="libs/three.min.js"></script>
+<script src="libs/OrbitControls.js"></script>
+<script src="libs/GLTFLoader.js"></script>
+<script src="libs/RoomEnvironment.js"></script>
+<script>
+const CARS=[
+  {id:'civic-rs',brand:'Honda',name:'Civic RS e:HEV',p:4681,l:1802,t:1415,wb:2735,gc:134,pr:[699,751],note:'Hybrid (bukan turbo), Rp 699 jt OTR Jakarta per Sep 2026'},
+  {id:'civic-fk8',brand:'Honda',name:'Civic Type R (FL5)',p:4594,l:1890,t:1407,wb:2735,gc:122,pr:[1445.5,1479.5],note:'Generasi 11 (2023–sekarang), OTR per Sep 2026'},
+  {id:'brio',brand:'Honda',name:'Brio RS',p:3876,l:1682,t:1485,wb:2405,gc:165,pr:[253.1,264.1],note:'RS M/T Rp 253,1 jt, RS CVT Rp 264,1 jt (OTR Jakarta, data OTO.com)'},
+  {id:'city-hb',brand:'Honda',name:'City Hatchback RS',p:4349,l:1748,t:1488,wb:2600,gc:135,pr:[352.5,396]},
+  {id:'city-sedan',brand:'Honda',name:'City Sedan',p:4553,l:1748,t:1467,wb:2600,gc:165,pr:[337,365.4]},
+  {id:'hrv',brand:'Honda',name:'HR-V',p:4340,l:1790,t:1590,wb:2610,gc:212,pr:[388.7,488]},
+  {id:'crv',brand:'Honda',name:'CR-V',p:4691,l:1866,t:1681,wb:2701,gc:198,pr:[777,829.8],note:'OTR Jakarta, Moladin Sep 2026'},
+  {id:'wrv',brand:'Honda',name:'WR-V',p:4060,l:1780,t:1608,wb:2485,gc:220,pr:[290.1],note:'Harga mulai (OTR Jakarta, Moladin Sep 2026)'},
+  {id:'en1',brand:'Honda',name:'e:N1',p:4380,l:1790,t:1592,wb:2610,gc:142,pr:[],note:'Mobil listrik. Harga beli belum diumumkan; sistem langganan sekitar Rp 22 jt/bulan (Feb 2025)'},
+  {id:'accord',brand:'Honda',name:'Accord RS e:HEV',p:4962,l:1862,t:1449,wb:2830,gc:138,pr:[970.9,972.9]},
+  {id:'prelude',brand:'Honda',name:'Prelude',p:4520,l:1880,t:1355,wb:2605,gc:136,pr:[974.9],note:'Coupe hybrid; OTR Jakarta, Moladin Sep 2026'},
+  {id:'vios',brand:'Toyota',name:'Vios',p:4410,l:1740,t:1480,wb:2620,gc:160,pr:[375.8,389.2]},
+  {id:'altis-e140',brand:'Toyota',name:'Corolla Altis E140',p:4540,l:1760,t:1465,wb:2600,gc:175,pr:[124,145],used:true,note:'Generasi 2010–2013; harga iklan bekas OTO.com Des 2026. Ukuran perkiraan, cek brosur'},
+  {id:'cross',brand:'Toyota',name:'Corolla Cross',p:4460,l:1825,t:1620,wb:2640,gc:161,pr:[605.5,646.5]},
+  {id:'camry',brand:'Toyota',name:'Camry (XV80)',p:4920,l:1840,t:1445,wb:2825,gc:160,pr:[820.4,977.2],note:'2.5 V bensin Rp 820 jt, HEV Rp 977 jt OTR Jakarta'},
+  {id:'innova',brand:'Toyota',name:'Innova Zenix',p:4755,l:1850,t:1795,wb:2850,gc:185,pr:[437.3,483.9]},
+  {id:'alphard',brand:'Toyota',name:'Alphard (AH40)',p:4995,l:1850,t:1935,wb:3000,gc:158,pr:[1280,1740],note:'2.5 XE s/d 2.5 HEV; harga Jakarta Moladin Feb 2026'},
+  {id:'terios',brand:'Daihatsu',name:'Terios',p:4435,l:1695,t:1705,wb:2685,gc:220,pr:[251.95,318.15],note:'X M/T s/d R AT Custom (ZigWheels)'},
+  {id:'ertiga',brand:'Suzuki',name:'Ertiga',p:4395,l:1735,t:1690,wb:2740,gc:180,pr:[240,306.8],note:'GA MT s/d Cruise AT 2Tone; OTR Jakarta, Moladin Nov 2026'},
+  {id:'ignis',brand:'Suzuki',name:'Ignis',p:3700,l:1690,t:1595,wb:2435,gc:180,pr:[110,170],used:true,note:'Sudah tidak dijual baru di Indonesia; kisaran harga bekas umum (Moladin Feb 2026)'},
+  {id:'pajero',brand:'Mitsubishi',name:'Pajero Sport',p:4825,l:1815,t:1835,wb:2800,gc:218,pr:[591,794]},
+  {id:'byd_atto1',brand:'BYD',name:'BYD Atto 1',p:3925,l:1720,t:1590,wb:2500,gc:155,pr:[195,235]},
+  {id:'atto3',brand:'BYD',name:'BYD Atto 3',p:4455,l:1875,t:1615,wb:2720,gc:175,pr:[415],note:'Advanced-Plus; OTR Jakarta, Moladin Nov 2026'},
+  {id:'seal',brand:'BYD',name:'BYD Seal',p:4800,l:1875,t:1460,wb:2920,gc:120,pr:[629,750]},
+  {id:'dolphin',brand:'BYD',name:'BYD Dolphin',p:4290,l:1770,t:1570,wb:2700,gc:130,pr:[369,429],note:'OTR Jakarta, Moladin Nov 2026'},
+  {id:'m6',brand:'BYD',name:'BYD M6',p:4710,l:1810,t:1690,wb:2800,gc:170,pr:[395,445],note:'OTR Jakarta, Moladin Nov 2026'},
+  {id:'sealion7',brand:'BYD',name:'BYD Sealion 7',p:4830,l:1925,t:1620,wb:2930,gc:157,pr:[879],note:'Extended; OTR Jakarta, Moladin Nov 2026'},
+  {id:'ioniq5n',brand:'Hyundai',name:'Hyundai Ioniq 5 N',p:4715,l:1940,t:1585,wb:3000,gc:142,pr:[1500],note:'OTR (ZigWheels)'},
+  {id:'ioniq6',brand:'Hyundai',name:'Hyundai Ioniq 6',p:4855,l:1880,t:1495,wb:2950,gc:141,pr:[1220,1240]},
+  {id:'stargazer',brand:'Hyundai',name:'Hyundai Stargazer',p:4460,l:1780,t:1695,wb:2780,gc:185,pr:[241.4,318],note:'Stargazer Cartenz Trend MT s/d Prime HSS IVT, OTR Jakarta (OTO.com, GIIAS 2026)'},
+  {id:'kona',brand:'Hyundai',name:'Hyundai Kona Electric',p:4355,l:1825,t:1575,wb:2660,gc:158,pr:[565.25,689.55],note:'OTR Jakarta Selatan (OTO.com)'}
+];
+const BY=Object.fromEntries(CARS.map(c=>[c.id,c]));
+const TYPE={'civic-rs':'hatch','civic-fk8':'hatch','city-hb':'hatch','city-sedan':'sedan','hrv':'suv','brio':'hatch','en1':'suv','accord':'sedan','vios':'sedan','altis':'sedan','cross':'suv','camry':'sedan','altis-e140':'sedan','byd_atto1':'hatch','innova':'mpv','alphard':'mpv','wrv':'suv','crv':'suv','prelude':'sedan','terios':'suv','ertiga':'mpv','ignis':'hatch','dolphin':'hatch','atto3':'suv','m6':'mpv','sealion7':'suv','ioniq5n':'suv','stargazer':'mpv','kona':'suv','pajero':'suv','seal':'hatch','ioniq5':'suv','ioniq6':'sedan'};
+const MAX=4, KEY='banding-mobil-v1';
+const PAINT={};
+let S={sel:['civic-rs','camry','hrv'],view:'tumpuk',gang:3.0,halaman:5.0,brand:'Honda',cur:'civic-rs'};
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){
+    const o=JSON.parse(raw);
+    if(Array.isArray(o.sel)){const s=[...new Set(o.sel.filter(id=>BY[id]))].slice(0,MAX); if(s.length) S.sel=s;}
+    if(o.view==='tumpuk'||o.view==='berjajar'||o.view==='3d') S.view=o.view;
+    if(typeof o.gang==='number'&&o.gang>=2&&o.gang<=5) S.gang=o.gang;
+    if(typeof o.halaman==='number'&&o.halaman>=4&&o.halaman<=7) S.halaman=o.halaman;
+    if(BY[o.cur]){S.cur=o.cur; S.brand=BY[o.cur].brand;}
+  }
+}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('id-ID');
+const f1=n=>n.toFixed(1).replace('.',',');
+const f2=n=>n.toFixed(2).replace('.',',');
+const mm=n=>n==null?'<span class="empty">–</span>':nf.format(n)+' mm';
+function price(c){
+  if(!c.pr||!c.pr.length||!c.pr[0]) return '–';
+  const big=c.pr[c.pr.length-1]>=1000;
+  const g=v=>big?(v/1000).toLocaleString('id-ID',{maximumFractionDigits:2}):v.toLocaleString('id-ID',{maximumFractionDigits:1});
+  const u=big?' M':' jt';
+  return 'Rp '+(c.pr.length===2?g(c.pr[0])+'–'+g(c.pr[1]):g(c.pr[0]))+u+(c.used?' (bekas)':'');
+}
+const col=i=>'var(--c'+(i+1)+')';
+const sel=()=>S.sel.map(id=>BY[id]);
+
+// ===== Garasi: pilih per merek, panah kiri/kanan, statistik, tombol bandingkan =====
+let BRANDS=['Honda','Toyota','Lainnya'];
+function computeBrands(){
+  const extra=[...new Set(CARS.map(c=>c.brand))].filter(b=>b!=='Honda'&&b!=='Toyota'&&b!=='Lainnya').sort();
+  BRANDS=['Honda','Toyota',...extra,'Lainnya'].filter(b=>CARS.some(c=>c.brand===b));
+}
+const brandCars=b=>CARS.filter(c=>c.brand===b);
+const STATS=[['Panjang','p','mm'],['Lebar','l','mm'],['Tinggi','t','mm'],['Ground clearance','gc','mm'],['Jarak sumbu roda','wb','mm'],['Harga','pr','']];
+const val=(c,k)=>k==='pr'?(c.pr&&c.pr.length&&c.pr[0]?c.pr[c.pr.length-1]:null):c[k];
+const RANGE={};
+function computeRange(){STATS.forEach(([,k])=>{const v=CARS.map(c=>val(c,k)).filter(x=>x!=null);RANGE[k]=[Math.min(...v),Math.max(...v)];});}
+computeRange();
+function statPct(c,k){const v=val(c,k);if(v==null)return 0;const r=RANGE[k];return r[1]===r[0]?100:Math.round(18+82*(v-r[0])/(r[1]-r[0]));}
+let gMsgTimer=null;
+function gSay(t){$('gMsg').textContent=t||'';clearTimeout(gMsgTimer);if(t)gMsgTimer=setTimeout(()=>{$('gMsg').textContent='';},3500);}
+function renderGarage(resetCam){
+  if(!BY[S.cur]){S.cur=CARS[0].id;}
+  S.brand=BY[S.cur].brand;
+  const c=BY[S.cur], list=brandCars(S.brand), idx=list.indexOf(c);
+  $('brands').innerHTML=BRANDS.map(b=>'<button type="button" class="brand" role="tab" data-brand="'+b+'" aria-selected="'+(b===S.brand)+'"><span>'+b+'</span></button>').join('');
+  const real=!!REAL[c.id];
+  $('gBadge').className='g-badge'+(real?'':' simple');
+  $('gBadge').firstElementChild.textContent=real?'Model 3D asli':'Model sederhana';
+  $('gCount').innerHTML='<b>'+String(idx+1).padStart(2,'0')+'</b> / '+String(list.length).padStart(2,'0');
+  $('gBrand').textContent=c.make||c.brand;
+  const mk=c.make||c.brand;
+  $('gCar').textContent=c.name.indexOf(mk+' ')===0?c.name.slice(mk.length+1):c.name;
+  $('gPrice').innerHTML=price(c)+(c.note?'<small>'+c.note+'</small>':'');
+  $('gStats').innerHTML=STATS.map(([lab,k,u])=>{
+    const v=val(c,k), na=v==null;
+    const txt=na?'–':(k==='pr'?price(c).replace(' (bekas)',''):nf.format(v)+' '+u);
+    return '<div class="stat'+(na?' na':'')+'"><dt>'+lab+' <b>'+txt+'</b></dt><dd aria-hidden="true"><i style="width:'+statPct(c,k)+'%"></i></dd></div>';
+  }).join('');
+  const cols=REAL[c.id]&&REAL[c.id].colors;
+  $('gColors').hidden=!cols;
+  if(cols){
+    const ci=PAINT[c.id]||0;
+    $('gColors').innerHTML='<span class="lab">Warna</span>'+cols.map((x,i)=>'<button type="button" class="swb" data-ci="'+i+'" style="background:'+x.c+'" aria-pressed="'+(i===ci)+'" aria-label="'+x.n+'" title="'+x.n+'"></button>').join('')+'<span class="nm">'+cols[ci].n+'</span>';
+  }
+  const inI=S.sel.indexOf(c.id), full=S.sel.length>=MAX;
+  const btn=$('gAdd');
+  btn.className='g-btn'+(inI>=0?' on':'');
+  btn.firstElementChild.textContent=inI>=0?'✓ Dibandingkan · hapus':'+ Bandingkan';
+  btn.disabled=inI<0&&full;
+  btn.setAttribute('aria-pressed',String(inI>=0));
+  $('cmpH').textContent='Perbandingan '+S.sel.length+' / '+MAX+(S.sel.length?' · pertama jadi acuan':'');
+  $('cmps').innerHTML=sel().map((x,i)=>'<li class="cmp"><span class="sw" style="background:'+col(i)+'"></span>'+x.name+'<button type="button" data-rm="'+x.id+'" aria-label="Hapus '+x.name+' dari perbandingan">×</button></li>').join('');
+  $('gStrip').innerHTML=list.map(x=>{
+    const i=S.sel.indexOf(x.id);
+    return '<button type="button" class="g-card" data-id="'+x.id+'" aria-current="'+(x.id===c.id)+'">'+(i>=0?'<span class="inc" style="background:'+col(i)+'"></span>':'')+(REAL[x.id]?'<span class="tag">3D</span>':'')+'<b>'+(x.name.indexOf((x.make||x.brand)+' ')===0?x.name.slice((x.make||x.brand).length+1):x.name)+'</b><small>'+nf.format(x.p)+' × '+nf.format(x.l)+' mm</small></button>';
+  }).join('');
+  const cur=$('gStrip').querySelector('[aria-current="true"]');
+  if(cur){const st=$('gStrip'),l=cur.offsetLeft-st.offsetLeft,r=l+cur.offsetWidth;if(l<st.scrollLeft)st.scrollLeft=l-16;else if(r>st.scrollLeft+st.clientWidth)st.scrollLeft=r-st.clientWidth+16;}
+  const rc=REAL[c.id];
+  $('gDel').hidden=true;
+  if(rc&&rc.custom) $('gDel').textContent=rc.replaces?'Hapus model 3D buatanmu':'Hapus mobil ini';
+  renderStage(resetCam);
+}
+function goCar(id){if(!BY[id])return;const ch=id!==S.cur;S.cur=id;S.brand=BY[id].brand;save();renderGarage(ch);}
+function step(d){const list=brandCars(S.brand);let i=list.findIndex(c=>c.id===S.cur);i=(i+d+list.length)%list.length;goCar(list[i].id);}
+function toggleCompare(id){
+  const i=S.sel.indexOf(id);
+  if(i>=0){
+    if(S.sel.length===1){gSay('Sisakan minimal satu mobil di perbandingan.');return;}
+    S.sel.splice(i,1); gSay(BY[id].name+' dihapus dari perbandingan.');
+  }else{
+    if(S.sel.length>=MAX){gSay('Maksimal '+MAX+' mobil. Hapus satu dulu.');return;}
+    S.sel.push(id); gSay(BY[id].name+' masuk perbandingan.');
+  }
+  save(); renderCompare(); renderGarage(false);
+}
+
+// ===== Panggung 3D garasi =====
+let G3=null;
+function floorTexture(){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
+  const g=x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(53,208,255,0.32)');g.addColorStop(0.45,'rgba(53,208,255,0.10)');g.addColorStop(1,'rgba(53,208,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(cv);
+}
+function initStage(){
+  const box=$('stage3d');
+  if(typeof THREE==='undefined'||!THREE.OrbitControls){$('gLoad').hidden=false;$('gLoad').textContent='3D belum bisa dimuat';return false;}
+  try{
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    box.appendChild(renderer.domElement);
+    const scene=new THREE.Scene();
+    if(THREE.RoomEnvironment){try{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;}catch(e){}}
+    scene.add(new THREE.HemisphereLight(0xbfd8ff,0x101418,0.35));
+    const key=new THREE.SpotLight(0xffffff,1.1,30,0.6,0.5); key.position.set(0,9,2); scene.add(key);
+    const rim=new THREE.DirectionalLight(0x6fdcff,0.55); rim.position.set(-6,3,-6); scene.add(rim);
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(3.8,64),new THREE.MeshBasicMaterial({map:floorTexture(),transparent:true,depthWrite:false}));
+    floor.rotation.x=-Math.PI/2; floor.position.y=0.002; scene.add(floor);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(3.25,3.29,96),new THREE.MeshBasicMaterial({color:0x35d0ff,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2; ring.position.y=0.004; scene.add(ring);
+    const camera=new THREE.PerspectiveCamera(32,1,0.1,100);
+    const holder=new THREE.Group(); scene.add(holder);
+    const controls=new THREE.OrbitControls(camera,renderer.domElement);
+    controls.enableDamping=true; controls.enablePan=false; controls.minDistance=4.5; controls.maxDistance=16;
+    controls.maxPolarAngle=Math.PI/2-0.06; controls.autoRotate=true; controls.autoRotateSpeed=1.1; controls.target.set(0,0.62,0);
+    controls.addEventListener('start',()=>{controls.autoRotate=false;});
+    G3={renderer,scene,camera,controls,holder};
+    function size(){const w=box.clientWidth||600,h=box.clientHeight||400;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+    G3.size=size; size();
+    if(window.ResizeObserver) new ResizeObserver(size).observe(box); else window.addEventListener('resize',size);
+    let visible=true;
+    if(window.IntersectionObserver) new IntersectionObserver(es=>{visible=es[0].isIntersecting;}).observe(box);
+    (function loop(){requestAnimationFrame(loop);if(!visible||document.hidden)return;controls.update();renderer.render(scene,camera);})();
+    return true;
+  }catch(e){$('gLoad').hidden=false;$('gLoad').textContent='Perangkat ini belum mendukung 3D';G3=null;return false;}
+}
+function renderStage(resetCam){
+  if(!G3&&!initStage()) return;
+  const h=G3.holder;
+  while(h.children.length){const o=h.children.pop();o.traverse(n=>{if(n.geometry&&!n.userData.shared&&!o.userData.real)n.geometry.dispose();});}
+  const c=BY[S.cur];
+  let m=null;
+  if(REAL[c.id]){
+    const rr=REAL[c.id], ci=PAINT[c.id]||0;
+    m=realMesh(c,rr.colors&&(ci>0||rr.recolor0)?rr.colors[ci].c:null);
+    const st=(realCache[c.id]||{}).state;
+    $('gLoad').hidden=!!m; $('gLoad').textContent=st==='fail'?'Model 3D gagal dimuat':'Memuat model 3D';
+  }else{
+    $('gLoad').hidden=true;
+    m=carMesh3D(c,'#C3C9D1');
+  }
+  if(m){const piv=new THREE.Group();m.position.x=-c.p/2000;piv.add(m);piv.userData.real=!!REAL[c.id];h.add(piv);}
+  G3.size();
+  if(resetCam!==false){const a=G3.camera.aspect, hf=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(16))*a), d=Math.max(7.2,2.9/Math.tan(hf/2)+1.2);G3.camera.position.set(d*0.69,d*0.24,d*0.69);G3.controls.target.set(0,0.62,0);G3.controls.autoRotate=true;}
+  G3.size(); G3.controls.update();
+}
+function onRealLoaded(){ renderStage(false); }
+
+// Siluet mobil tampak atas: belakang di kiri, depan di kanan. Panjang L dan lebar W mengikuti skala.
+function carSVG(x,y,L,W,color,type,detail,wb,p){
+  const P=(a,b)=>(x+a*L).toFixed(1)+' '+(y+b*W).toFixed(1);
+  const body='M '+P(.05,.07)+' L '+P(.70,.05)+' C '+P(.88,.05)+' '+P(.98,.20)+' '+P(1,.38)+' L '+P(1,.62)+' C '+P(.98,.80)+' '+P(.88,.95)+' '+P(.70,.95)+' L '+P(.05,.93)+' Q '+P(0,.93)+' '+P(0,.80)+' L '+P(0,.20)+' Q '+P(0,.07)+' '+P(.05,.07)+' Z';
+  const cab=({sedan:[.30,.60],hatch:[.22,.60],suv:[.20,.62],mpv:[.14,.66]})[type]||[.28,.60];
+  const cs=cab[0], ce=cab[1];
+  const glass='M '+P(cs-.04,.27)+' L '+P(cs,.17)+' L '+P(ce,.15)+' L '+P(ce+.09,.27)+' L '+P(ce+.09,.73)+' L '+P(ce,.85)+' L '+P(cs,.83)+' L '+P(cs-.04,.73)+' Z';
+  const roof='M '+P(cs+.06,.22)+' L '+P(ce-.03,.22)+' L '+P(ce-.03,.78)+' L '+P(cs+.06,.78)+' Z';
+  let s='';
+  if(detail){
+    const fw=.79, rw=(wb&&p)?fw-wb/p:.2;
+    [rw,fw].forEach(cx=>{
+      [-.03,.91].forEach(oy=>{
+        s+='<rect x="'+(x+(cx-.065)*L).toFixed(1)+'" y="'+(y+oy*W).toFixed(1)+'" width="'+(.13*L).toFixed(1)+'" height="'+(.12*W).toFixed(1)+'" rx="2" fill="var(--fg)" fill-opacity="0.7"/>';
+      });
+    });
+  }
+  s+='<path d="'+body+'" fill="'+color+'" fill-opacity="'+(detail?0.3:0.2)+'" stroke="'+color+'" stroke-width="1.5" stroke-linejoin="round"/>';
+  s+='<path d="'+glass+'" fill="'+color+'" fill-opacity="0.35" stroke="'+color+'" stroke-width="1" stroke-opacity="0.6" stroke-linejoin="round"/>';
+  s+='<path d="'+roof+'" fill="'+color+'" fill-opacity="0.22"/>';
+  if(detail){
+    [.2,.7].forEach(oy=>{
+      s+='<rect x="'+(x+.955*L).toFixed(1)+'" y="'+(y+oy*W).toFixed(1)+'" width="'+(.035*L).toFixed(1)+'" height="'+(.1*W).toFixed(1)+'" rx="1.5" fill="#F2C230"/>';
+      s+='<rect x="'+(x+.008*L).toFixed(1)+'" y="'+(y+oy*W).toFixed(1)+'" width="'+(.03*L).toFixed(1)+'" height="'+(.1*W).toFixed(1)+'" rx="1.5" fill="#D64545"/>';
+    });
+  }
+  return s;
+}
+function drawViz(){
+  const is3=S.view==='3d';
+  $('viz').hidden=is3; $('viz3d').hidden=!is3; $('hint3d').hidden=!is3;
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===S.view)));
+  if(is3){render3d();return;}
+  const cars=sel();
+  if(!cars.length){$('viz').innerHTML='<p class="empty">Pilih minimal satu mobil.</p>';return;}
+  const W=680, X0=40;
+  const maxL=Math.max(...cars.map(c=>c.p)), maxW=Math.max(...cars.map(c=>c.l));
+  const s=(W-2*X0)/maxL;
+  let svg='', top=64, H;
+  // penggaris
+  const meters=Math.floor(maxL/1000);
+  svg+='<line class="svg-tick" x1="'+X0+'" y1="44" x2="'+(X0+maxL*s)+'" y2="44"/>';
+  for(let m=0;m<=meters;m++){
+    const x=X0+m*1000*s;
+    svg+='<line class="svg-tick" x1="'+x+'" y1="38" x2="'+x+'" y2="44"/><text class="svg-m" x="'+x+'" y="31" text-anchor="middle">'+m+' m</text>';
+  }
+  if(S.view==='tumpuk'){
+    const shapeH=maxW*s;
+    svg+='<text class="svg-m" x="'+X0+'" y="'+(top-8)+'">belakang</text>';
+    svg+='<text class="svg-m" x="'+(X0+maxL*s)+'" y="'+(top-8)+'" text-anchor="end">depan</text>';
+    cars.forEach((c,i)=>{
+      const w=c.l*s, h=c.l*s, x=X0, L=c.p*s, y=top+(shapeH-h)/2;
+      svg+=carSVG(x,y,L,h,col(i),TYPE[c.id],false);
+    });
+    cars.forEach((c,i)=>{
+      const fx=X0+c.p*s, fy=top+shapeH+6;
+      svg+='<line x1="'+fx+'" y1="'+fy+'" x2="'+fx+'" y2="'+(fy+14)+'" stroke="'+col(i)+'" stroke-width="2"/>';
+    });
+    H=top+shapeH+34;
+  }else{
+    let y=top;
+    cars.forEach((c,i)=>{
+      const h=c.l*s, L=c.p*s;
+      svg+='<text class="svg-t" x="'+X0+'" y="'+(y+12)+'">'+c.name+' <tspan class="svg-m">'+nf.format(c.p)+' × '+nf.format(c.l)+' mm</tspan></text>';
+      svg+=carSVG(X0,y+20,L,h,col(i),TYPE[c.id],true,c.wb,c.p);
+      y+=h+38;
+    });
+    H=y+8;
+  }
+  $('viz').innerHTML='<svg viewBox="0 0 '+W+' '+Math.round(H)+'" role="img" aria-label="Perbandingan ukuran mobil tampak atas, skala sama">'+svg+'</svg>';
+  document.querySelectorAll('.tab').forEach(b=>{
+    b.setAttribute('aria-selected',String(b.dataset.view===S.view));
+  });
+}
+// ===== Tampilan 3D (three.js, model prosedural sederhana) =====
+let T3=null;
+function hexVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888888';}
+function carMesh3D(c,color){
+  const L=c.p/1000, W=c.l/1000, type=TYPE[c.id]||'sedan';
+  const H=(c.t||({sedan:1450,hatch:1450,suv:1620,mpv:1795})[type]||1450)/1000;
+  const g=Math.min(Math.max((c.gc||150)/1000,0.11),0.22);
+  const grp=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({color:color,metalness:0.45,roughness:0.35});
+  const glass=new THREE.MeshStandardMaterial({color:0x1b2733,metalness:0.6,roughness:0.15});
+  const tire=new THREE.MeshStandardMaterial({color:0x111418,roughness:0.9});
+  const rim=new THREE.MeshStandardMaterial({color:0xb8bec6,metalness:0.8,roughness:0.3});
+  const bh=g+(H-g)*0.52;
+  const s=new THREE.Shape();
+  s.moveTo(0.12,g); s.lineTo(L-0.12,g); s.quadraticCurveTo(L,g,L,g+0.15); s.lineTo(L,bh-0.2);
+  s.quadraticCurveTo(L,bh-0.05,L-0.25,bh-0.02); s.lineTo(0.2,bh); s.quadraticCurveTo(0,bh,0,bh-0.15);
+  s.lineTo(0,g+0.15); s.quadraticCurveTo(0,g,0.12,g);
+  const bev=0.04, dep=W-2*bev;
+  const bg=new THREE.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:3,curveSegments:10});
+  bg.translate(0,0,-dep/2);
+  grp.add(new THREE.Mesh(bg,paint));
+  const cp=({sedan:[0.27,0.63,0.35,0.53],hatch:[0.2,0.63,0.26,0.54],suv:[0.19,0.65,0.24,0.57],mpv:[0.13,0.67,0.17,0.6]})[type]||[0.27,0.63,0.35,0.53];
+  const b0=cp[0]*L, b1=cp[1]*L, t0=cp[2]*L, t1=cp[3]*L;
+  const cs=new THREE.Shape();
+  cs.moveTo(b0,bh-0.01); cs.lineTo(b1,bh-0.01); cs.lineTo(t1,H-0.03); cs.lineTo(t0,H-0.03); cs.closePath();
+  const cd=W*0.84;
+  const cg=new THREE.ExtrudeGeometry(cs,{depth:cd,bevelEnabled:false});
+  cg.translate(0,0,-cd/2);
+  grp.add(new THREE.Mesh(cg,glass));
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(t1-t0+0.06,0.05,W*0.82),paint);
+  roof.position.set((t0+t1)/2,H-0.03,0);
+  grp.add(roof);
+  const R=0.32, fx=L*0.8, rx=fx-(c.wb?c.wb/1000:0.59*L);
+  [rx,fx].forEach(function(ax){
+    [-1,1].forEach(function(side){
+      const w=new THREE.Mesh(new THREE.CylinderGeometry(R,R,0.22,24),tire);
+      w.rotation.x=Math.PI/2; w.position.set(ax,R,side*(W/2-0.12)); grp.add(w);
+      const r=new THREE.Mesh(new THREE.CylinderGeometry(R*0.62,R*0.62,0.23,18),rim);
+      r.rotation.x=Math.PI/2; r.position.copy(w.position); grp.add(r);
+    });
+  });
+  const head=new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffd66b,emissiveIntensity:0.6});
+  const tail=new THREE.MeshStandardMaterial({color:0xc0392b,emissive:0x8a1c10,emissiveIntensity:0.5});
+  [-1,1].forEach(function(side){
+    const h=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.09,W*0.2),head);
+    h.position.set(L+0.02,bh-0.12,side*W*0.3); grp.add(h);
+    const t=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.09,W*0.2),tail);
+    t.position.set(-0.02,bh-0.1,side*W*0.3); grp.add(t);
+  });
+  return grp;
+}
+function init3D(){
+  const box=$('viz3d');
+  if(typeof THREE==='undefined'||!THREE.OrbitControls){box.innerHTML='<p class="msg">3D belum bisa dimuat. Coba muat ulang halaman.</p>';return false;}
+  try{
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    box.innerHTML=''; box.appendChild(renderer.domElement);
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(40,1,0.1,100);
+    // Pantulan lingkungan supaya krom, kaca, dan reflektor lampu terlihat hidup (tanpa ini permukaan logam tampak hitam).
+    let hemi=0.85, sunI=0.9;
+    if(THREE.RoomEnvironment){
+      try{
+        const pm=new THREE.PMREMGenerator(renderer);
+        scene.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;
+        hemi=0.3; sunI=0.6;
+      }catch(e){}
+    }
+    scene.add(new THREE.HemisphereLight(0xffffff,0x667788,hemi));
+    const sun=new THREE.DirectionalLight(0xffffff,sunI); sun.position.set(6,9,5); scene.add(sun);
+    const holder=new THREE.Group(); scene.add(holder);
+    const controls=new THREE.OrbitControls(camera,renderer.domElement);
+    controls.enableDamping=true; controls.maxPolarAngle=Math.PI/2-0.02;
+    controls.minDistance=3; controls.maxDistance=25; controls.autoRotate=true; controls.autoRotateSpeed=0.8;
+    controls.addEventListener('start',function(){controls.autoRotate=false;});
+    T3={renderer:renderer,scene:scene,camera:camera,controls:controls,holder:holder,grid:null};
+    function size(){
+      const w=box.clientWidth||600, h=box.clientHeight||400;
+      renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+    }
+    T3.size=size; size();
+    if(window.ResizeObserver) new ResizeObserver(size).observe(box); else window.addEventListener('resize',size);
+    (function loop(){
+      requestAnimationFrame(loop);
+      if(S.view!=='3d'||document.hidden) return;
+      controls.update(); renderer.render(scene,camera);
+    })();
+    return true;
+  }catch(e){
+    box.innerHTML='<p class="msg">Perangkat ini belum mendukung tampilan 3D.</p>'; T3=null; return false;
+  }
+}
+// Model 3D asli (file .glb di samping halaman). Sumbu model: depan +z, atas +y. Ukuran asli model untuk skala.
+// front: sumbu arah depan model ('z' atau 'x'); min: koordinat ujung belakang pada sumbu itu; paint: nama material cat bodi.
+const REAL={
+  'civic-fk8':{url:'civic-typer.json',recolor0:true,L:0.0457328,W:0.018895,H:0.014024,min:-0.0228608,front:'z',paint:/Paint_Material$/,colors:[{n:'Sonic Gray Pearl',c:'#454A4E'},{n:'Rallye Red',c:'#C8102E'},{n:'Racing Blue Pearl',c:'#1F3E8C'},{n:'Crystal Black Pearl',c:'#0B0B0C'}]},
+  'civic-rs':{url:'civic-rs.json',L:4.5685,W:1.806,H:1.415,min:-2.2833,front:'x',paint:/^premium_crystal_red_metallic(?!.*sukima)/,colors:[{n:'Merah',c:'#8A0F18'},{n:'Platinum White Pearl',c:'#E9E9E5'},{n:'Ignition Red Metallic',c:'#B0121B'},{n:'Crystal Black Pearl',c:'#0B0B0C'},{n:'Canyon River Blue Metallic',c:'#2E4A6B'}]},
+  'camry':{url:'camry.json',recolor0:true,L:0.049237,W:0.018387,H:0.0144357,y0:0.0074545,min:-0.0491715,front:'z',paint:/^CarPaint$/,colors:[{n:'Platinum White Pearl',c:'#E8E7E3'},{n:'Attitude Black',c:'#0D0D0F'}]},
+  'seal':{url:'seal.json',L:4.75903,W:1.8398,H:1.46307,y0:-0.03375,min:-2.38461,front:'z',paint:/^Car_Paint$/,colors:[{n:'Arctic Blue',c:'#99C5E3'},{n:'Aurora White',c:'#EDEDEA'},{n:'Atlantis Grey',c:'#4E5A63'},{n:'Lavender Grey',c:'#9A97A6'},{n:'Cosmos Black',c:'#0D0D0F'}]},
+  'city-sedan':{url:'city.json',L:4.54971,W:1.7862,H:1.50964,y0:-0.00282,min:-2.28281,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#E9E9E5'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Crystal Black Pearl',c:'#0B0B0C'}]},
+  'en1':{url:'en1.json',L:4.41902,W:1.73977,H:1.59608,y0:0.00952,min:-2.22921,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#EAEAE8'},{n:'Obsidian Blue',c:'#061A45'}]},
+  'city-hb':{url:'city-hb.json',recolor0:true,L:4.5212,W:1.8627,H:1.5853,y0:-0.0009,min:-2.1571,front:'z',paint:/^Body_Paint$/,colors:[{n:'Electric Lime Metallic',c:'#B5C93A'},{n:'Phoenix Orange Pearl',c:'#CF4F10'},{n:'Rallye Red',c:'#C0101A'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Platinum White Pearl',c:'#EAEAE6'},{n:'Crystal Black Pearl',c:'#0B0B0C'}]},
+  'accord':{url:'accord.json',L:4.9603,W:1.8641,H:1.4718,y0:0.0112,min:-2.4696,front:'z',paint:/^Body_Paint$/,colors:[{n:'Ignite Red Metallic',c:'#C40B12'},{n:'Platinum White Pearl',c:'#EAEAE6'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Crystal Black Pearl',c:'#0C0C0D'}]},
+  'brio':{url:'brio.json',L:3.8773,W:1.8089,H:1.4939,y0:-0.0083,min:-1.9494,front:'z',paint:/^Body_Paint$/,over:['Black_paint'],colors:[{n:'Electric Lime Metallic',c:'#C8DC22'},{n:'Stellar Diamond Pearl',c:'#E6E7E4'},{n:'Meteoroid Gray Metallic',c:'#33373A'},{n:'Rallye Red',c:'#B5121B'},{n:'Phoenix Orange Pearl',c:'#E0661A'},{n:'Taffeta White',c:'#F0F0EE'},{n:'Crystal Black Pearl',c:'#0C0C0D'}]},
+  'altis-e140':{url:'altis-e140.json',L:4.5098,W:1.7542,H:1.4372,min:-2.2446,front:'z',paint:/^Body_Paint$/,colors:[{n:'Silver Metallic',c:'#B9BCC0'},{n:'Putih',c:'#ECECEA'},{n:'Abu-abu Metalik',c:'#5A5E62'},{n:'Hitam',c:'#0C0C0D'}]},
+  'byd_atto1':{url:'',L:0.0368356,W:0.017142,H:0.0157023,y0:-0.0002253,min:-0.018587,front:'z',paint:/^modelCP$/,colors:[{n:'Sprout Green',c:'#C2D400'},{n:'Apricity White',c:'#EDEDE8'},{n:'Cosmos Black',c:'#0D0D0F'}]},
+  'hrv':{url:'',L:178.911,W:72.0574,H:65.347,min:-89.4555,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#E9E9E5'},{n:'Sand Khaki Pearl',c:'#8C8270'},{n:'Meteoroid Gray Metallic',c:'#3A3E41'},{n:'Crystal Black Pearl',c:'#0B0B0C'},{n:'Ignite Red Metallic (RS)',c:'#A80F14'}]},
+  'innova':{url:'',recolor0:true,L:4.75153,W:1.84721,H:1.75348,y0:-0.01097,min:-2.37691,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#E8E7E3'},{n:'Silver Metallic',c:'#B3B6BA'},{n:'Gray Metallic',c:'#5E6266'},{n:'Attitude Black',c:'#0D0D0F'}]},
+  'alphard':{url:'',recolor0:true,L:4.99416,W:1.85229,H:1.93439,y0:-0.00443,min:-2.49688,front:'x',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#ECECE8'},{n:'Black',c:'#0B0B0C'}]},
+  'wrv':{url:'',L:4.32714,W:1.89712,H:1.7138,y0:0.000974797,min:-2.16357,front:'z',paint:/^Body_Paint$/,colors:[{n:'Blazing Red Pearl',c:'#7E0A12'},{n:'Stellar Diamond Pearl',c:'#E6E7E4'},{n:'Taffeta White',c:'#F0F0EE'},{n:'Sand Khaki Pearl',c:'#8C8270'},{n:'Meteoroid Gray Metallic',c:'#3A3E41'},{n:'Crystal Black Pearl',c:'#0B0B0C'}]},
+  'crv':{url:'',recolor0:true,L:4.70357,W:1.871,H:1.68551,y0:0.00173857,min:-2.35178,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#E9E9E5'},{n:'Meteoroid Gray Metallic',c:'#3A3E41'},{n:'Crystal Black Pearl',c:'#0B0B0C'},{n:'Canyon River Blue Metallic',c:'#2E4A6B'},{n:'Ignite Red Metallic (RS)',c:'#A80F14'}]},
+  'prelude':{url:'',L:4.53065,W:1.88443,H:1.35819,y0:0.00426859,min:-2.26533,front:'z',paint:/^Body_Paint$/,colors:[{n:'Rallye Red',c:'#B3141B'},{n:'Moonlit White Pearl',c:'#EEEDE6'},{n:'Crystal Black Pearl',c:'#0B0B0C'},{n:'Racing Blue Pearl',c:'#1F3E8C'}]},
+  'cross':{url:'',recolor0:true,L:0.200857,W:0.0821893,H:0.0729571,y0:0.000169167,min:-0.100418,front:'z',paint:/^Body_Paint$/,colors:[{n:'Platinum White Pearl',c:'#E8E7E3'},{n:'Cement Gray',c:'#8A8C86'},{n:'Attitude Black Metallic',c:'#0D0D0F'}]},
+  'terios':{url:'',recolor0:true,L:1.75289,W:0.669931,H:0.673884,y0:0.0000169343,min:-0.876444,front:'z',paint:/^Body_Paint$/,colors:[{n:'Glittering Silver',c:'#B7BABD'},{n:'Greenish Gun Metallic',c:'#4F544F'},{n:'Bronze',c:'#6E5A45'},{n:'Scarlet Red Metallic',c:'#9E1016'},{n:'Black Metallic',c:'#111113'}]},
+  'ertiga':{url:'',L:4.39973,W:1.73687,H:1.69182,y0:0.000532708,min:-2.19985,front:'z',paint:/^Body_Paint$/,colors:[{n:'Cool Black Metallic',c:'#1A1B1D'},{n:'Snow White Pearl',c:'#EDEDEA'},{n:'Metallic Silky Silver',c:'#B5B8BB'},{n:'Metallic Magma Grey',c:'#5B5D60'},{n:'Mellow Deep Red',c:'#6E1219'}]},
+  'ignis':{url:'',L:156.849,W:71.6418,H:67.6146,y0:0.000263714,min:-78.4245,front:'z',paint:/^Body_Paint$/,colors:[{n:'Lucent Orange',c:'#C0601E'},{n:'Pearl Arctic White',c:'#EEEEEB'},{n:'Silky Silver',c:'#B8BBBF'},{n:'Glistening Grey',c:'#6A6D70'},{n:'Turquoise Blue',c:'#2E8FA3'},{n:'Pearl Midnight Black',c:'#0D0D0F'}]},
+  'dolphin':{url:'',recolor0:true,L:0.0426522,W:0.0175977,H:0.0156093,y0:-6.49115e-7,min:-0.0213261,front:'z',paint:/^Body_Paint$/,colors:[{n:'Sand White',c:'#E8E4DA'},{n:'Coral Pink',c:'#E3A3A0'},{n:'Maldive Purple',c:'#8B7FA8'},{n:'Urban Grey',c:'#6E7275'},{n:'Atlantis Grey',c:'#4E5A63'}]},
+  'atto3':{url:'',L:0.0439454,W:0.0184955,H:0.0159308,y0:-6.94088e-7,min:-0.0219727,front:'z',paint:/^Body_Paint$/,colors:[{n:'Surf Blue',c:'#1E9BCF'},{n:'Ski White',c:'#EEEEEA'},{n:'Boulder Grey',c:'#7A7D7E'},{n:'Forest Green',c:'#3E5246'},{n:'Cosmos Black',c:'#0D0D0F'}]},
+  'm6':{url:'',recolor0:true,L:0.0465546,W:0.0178904,H:0.0167043,y0:-4.77619e-7,min:-0.0232773,front:'z',paint:/^Body_Paint$/,colors:[{n:'Quartz Blue',c:'#050915'},{n:'Crystal White',c:'#ECECE8'},{n:'Harbour Grey',c:'#7C8084'},{n:'Cosmos Black',c:'#0D0D0F'}]},
+  'sealion7':{url:'',recolor0:true,L:0.479414,W:0.191071,H:0.160797,y0:6.11107e-7,min:-0.239707,front:'z',paint:/^Body_Paint$/,colors:[{n:'Aurora White',c:'#EDEDEA'},{n:'Shark Gray',c:'#7B8085'},{n:'Atlantis Gray',c:'#4E5A63'},{n:'Cosmos Black',c:'#0D0D0F'}]},
+  'ioniq5n':{url:'',L:0.0471269,W:0.0193905,H:0.0158422,y0:0.00000103573,min:-0.0235641,front:'z',paint:/^Body_Paint$/,colors:[{n:'Performance Blue Matte',c:'#7FB3DD'},{n:'Performance Blue',c:'#3F7EC2'},{n:'Atlas White',c:'#EDEDEA'},{n:'Atlas White Matte',c:'#DCDCD8'},{n:'Cyber Gray',c:'#5E6266'},{n:'Ecotronic Gray',c:'#3E4447'},{n:'Gravity Gold Matte',c:'#8C836E'},{n:'Soultronic Orange',c:'#C4561E'},{n:'Abyss Black',c:'#12151A'}]},
+  'ioniq6':{url:'',recolor0:true,L:540.218,W:209.188,H:166.349,y0:0.00356231,min:-270.109,front:'z',paint:/^Body_Paint$/,colors:[{n:'Serenity White Pearl',c:'#E9E9E6'},{n:'Abyss Black Pearl',c:'#12151A'},{n:'Biophilic Blue Pearl',c:'#2B4560'},{n:'Gravity Gold Matte',c:'#8C836E'},{n:'Nocturne Gray Matte',c:'#4E5154'}]},
+  'stargazer':{url:'',L:4.30703,W:1.71895,H:1.63686,y0:0.00514145,min:-2.15373,front:'z',paint:/^Body_Paint$/,colors:[{n:'Magnetic Silver Metallic',c:'#A7AAAD'},{n:'Creamy White Pearl',c:'#EAE7DE'},{n:'White Matte',c:'#E2E2DE'},{n:'Titan Gray Metallic',c:'#55585C'},{n:'Gravity Gold Matte',c:'#8C836E'},{n:'Midnight Black Pearl',c:'#0D0D10'}]},
+  'kona':{url:'',recolor0:true,L:4.35813,W:1.82631,H:1.57613,y0:0.0000700056,min:-2.17907,front:'z',paint:/^Body_Paint$/,colors:[{n:'Creamy White Pearl',c:'#EAE7DE'},{n:'Optic White Matte',c:'#E2E2DE'},{n:'Magnetic Silver Metallic',c:'#A7AAAD'},{n:'Titan Gray Metallic',c:'#55585C'},{n:'Dragon Red Pearl',c:'#8E1520'},{n:'Midnight Black Pearl',c:'#0D0D10'}]}
+};
+const realCache={};
+// Versi GitHub Pages: coba models/<id>.glb (ringan); kalau tidak ada, pakai potongan .js versi offline (models/<id>.N.js, atau di folder utama)
+const MODEL_PARTS={"civic-rs":2,"civic-fk8":2,"camry":5,"seal":2,"city-sedan":1,"en1":1,"city-hb":1,"accord":1,"brio":1,"altis-e140":1,"alphard":3,"atto3":2,"cross":1,"crv":1,"dolphin":1,"ertiga":2,"hrv":2,"ignis":1,"innova":2,"ioniq5n":1,"ioniq6":3,"kona":1,"m6":2,"prelude":1,"sealion7":2,"stargazer":1,"terios":1,"wrv":2,"byd_atto1":2};
+const modelParts={};
+window.__carPart=function(id,i,b64){(modelParts[id]=modelParts[id]||[])[i]=b64;};
+function loadScript(src){
+  return new Promise(function(ok,fail){
+    const sc=document.createElement('script'); sc.src=src; sc.async=true;
+    sc.onload=function(){ok();sc.remove();}; sc.onerror=function(){sc.remove();fail(new Error('file '+src+' tidak ditemukan'));};
+    document.head.appendChild(sc);
+  });
+}
+function loadPart(id,i){ return loadScript('models/'+id+'.'+i+'.js').catch(function(){return loadScript(id+'.'+i+'.js');}); }
+function loadParts(id){
+  const n=MODEL_PARTS[id]||1; let p=Promise.resolve();
+  for(let i=1;i<=n;i++) p=p.then(function(){return loadPart(id,i);});
+  return p.then(function(){
+    const b64=modelParts[id].join(''); delete modelParts[id];
+    return fetch('data:application/octet-stream;base64,'+b64).then(function(r){return r.arrayBuffer();});
+  });
+}
+function loadModelScript(id){
+  return fetch('models/'+id+'.glb').then(function(r){if(!r.ok) throw new Error('no glb'); return r.arrayBuffer();})
+    .catch(function(){ return loadParts(id); });
+}
+function loadReal(id){
+  const r=REAL[id];
+  if(!r||!THREE.GLTFLoader) return null;
+  if(realCache[id]) return realCache[id];
+  realCache[id]={state:'loading'};
+  // Versi offline: model asli penuh (.glb) disimpan sebagai skrip di folder models/ supaya bisa dibuka langsung dari disk tanpa server.
+  (r.custom?idbGet(r.key).then(function(rec){if(!rec)throw new Error('data hilang');return rec.blob.arrayBuffer();}):loadModelScript(id)).then(function(buffer){
+    new THREE.GLTFLoader().parse(buffer,'',function(g){
+      // Beberapa model hasil ekspor membawa warna per-titik (vertex color) yang membuat bagian bertekstur tampil putih. Dimatikan.
+      g.scene.traverse(function(n){
+        if(!n.isMesh) return;
+        (Array.isArray(n.material)?n.material:[n.material]).forEach(function(m){
+          if(m&&m.vertexColors){m.vertexColors=false; m.needsUpdate=true;}
+          // tekstur serpih cat (clearcoat normal) seharusnya diulang 128x; three.js versi ini tidak bisa, jadi tampil seperti penyok. Dimatikan.
+          if(m&&m.clearcoatNormalMap){m.clearcoatNormalMap=null; m.needsUpdate=true;}
+          // krom/logo/tulisan: pantulan diperkuat supaya tidak tampak gelap
+          if(m&&m.metalness>=0.7&&m.roughness<=0.4&&!/paint/i.test(m.name||'')){m.envMapIntensity=2.2; m.needsUpdate=true;}
+        });
+      });
+      if(r.over) g.scene.traverse(function(n){
+        if(!n.isMesh) return;
+        (Array.isArray(n.material)?n.material:[n.material]).forEach(function(m){
+          if(m&&r.over.indexOf(m.name)>=0){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-4;}
+        });
+      });
+      if(r.custom&&r.colors&&!r.paint){
+        const SKIP=/glass|window|windshield|kaca|tire|tyre|rubber|ban\b|wheel|rim|velg|brake|caliper|disc|interior|seat|dash|steer|carpet|light|lamp|led|chrome|mirror|plate|logo|emblem|badge|grill|grille|trim|plastic|undercarriage|chassis|engine|exhaust|black|shadow|decal/i;
+        const area={}, v=new THREE.Vector3(), a=new THREE.Vector3(), b2=new THREE.Vector3(), c2=new THREE.Vector3();
+        g.scene.updateMatrixWorld(true);
+        g.scene.traverse(function(n){
+          if(!n.isMesh||!n.material) return;
+          const p=n.geometry.attributes.position, ix=n.geometry.index; if(!p) return;
+          const mats=Array.isArray(n.material)?n.material:[n.material];
+          const groups=Array.isArray(n.material)&&n.geometry.groups.length?n.geometry.groups:[{start:0,count:ix?ix.count:p.count,materialIndex:0}];
+          groups.forEach(function(gr){
+            const m=mats[gr.materialIndex]; if(!m||!m.name||SKIP.test(m.name)) return;
+            if(m.transparent&&m.opacity<0.9) return;
+            let s=0;
+            for(let i=gr.start;i<gr.start+gr.count;i+=3){
+              const i0=ix?ix.getX(i):i,i1=ix?ix.getX(i+1):i+1,i2=ix?ix.getX(i+2):i+2;
+              a.fromBufferAttribute(p,i0).applyMatrix4(n.matrixWorld);b2.fromBufferAttribute(p,i1).applyMatrix4(n.matrixWorld);c2.fromBufferAttribute(p,i2).applyMatrix4(n.matrixWorld);
+              s+=v.subVectors(b2,a).cross(c2.sub(a)).length()/2;
+            }
+            area[m.name]=(area[m.name]||0)+s;
+          });
+        });
+        const best=Object.keys(area).sort((x,y)=>area[y]-area[x])[0];
+        if(best) r.paint=new RegExp('^'+escRe(best)+'$');
+      }
+      realCache[id]={state:'ok',scene:g.scene};
+      onRealLoaded();
+    },function(){realCache[id]={state:'fail'};onRealLoaded();});
+  }).catch(function(e){console.warn(e);realCache[id]={state:'fail'};onRealLoaded();});
+  return realCache[id];
+}
+function realMesh(c,color){
+  const r=REAL[c.id], rc=loadReal(c.id);
+  if(!rc||rc.state!=='ok') return null;
+  const inner=rc.scene.clone(true);
+  const painted={};
+  inner.traverse(function(n){
+    if(!color||!r.paint||!n.isMesh||!n.material) return;
+    const paintOne=function(mt){
+      if(!mt||!r.paint.test(mt.name||'')) return mt;
+      const key=mt.uuid;
+      if(!painted[key]){
+        const m=mt.clone();
+        m.map=null; m.vertexColors=false; m.color=new THREE.Color(color); m.metalness=0.35; m.roughness=0.32; m.needsUpdate=true;
+        painted[key]=m;
+      }
+      return painted[key];
+    };
+    n.material=Array.isArray(n.material)?n.material.map(paintOne):paintOne(n.material);
+  });
+  if(r.custom) return placeCustom(c,r,inner);
+  const H=(c.t||({sedan:1450,hatch:1450,suv:1620,mpv:1795})[TYPE[c.id]]||1450)/1000, sL=c.p/1000/r.L, sW=c.l/1000/r.W, sH=H/r.H;
+  const outer=new THREE.Group();
+  if(r.front==='x'){
+    inner.scale.set(sL,sH,sW); inner.position.x=-r.min*sL; inner.position.y=-(r.y0||0)*sH;
+  }else{
+    inner.scale.set(sW,sH,sL); inner.position.z=-r.min*sL; inner.position.y=-(r.y0||0)*sH; outer.rotation.y=Math.PI/2;
+  }
+  outer.add(inner); outer.userData.real=true;
+  return outer;
+}
+// ===== Mobil buatan sendiri: disimpan di browser ini (IndexedDB), tidak perlu internet =====
+const FRONT_ROT={'+x':0,'-x':Math.PI,'+z':Math.PI/2,'-z':-Math.PI/2};
+function placeCustom(c,r,inner){
+  // r.mn/r.mx: kotak batas model asli; r.front: sumbu & arah moncong; r.bodyW: lebar bodi tanpa spion (satuan model)
+  const ax=r.front[1], sg=r.front[0]==='+'?1:-1, ox=ax==='x'?'z':'x';
+  const len=r.mx[ax==='x'?0:2]-r.mn[ax==='x'?0:2], hgt=r.mx[1]-r.mn[1];
+  // tinggi kosong: pakai proporsi asli model, bukan tinggi rata-rata jenis bodi (supaya tidak gepeng)
+  const H=c.t?c.t/1000:(c.p/1000)*(hgt/len);
+  const sL=c.p/1000/len, sW=c.l/1000/r.bodyW, sH=H/hgt;
+  inner.scale.set(ax==='x'?sL:sW, sH, ax==='x'?sW:sL);
+  const rot=new THREE.Group(); rot.rotation.y=FRONT_ROT[r.front]; rot.add(inner);
+  const i=ax==='x'?0:2, o=ox==='x'?0:2;
+  const rear=[0,0,0]; rear[i]=(sg>0?r.mn[i]:r.mx[i]); rear[o]=(r.mn[o]+r.mx[o])/2; rear[1]=r.mn[1];
+  const v=new THREE.Vector3(rear[0]*inner.scale.x,rear[1]*inner.scale.y,rear[2]*inner.scale.z).applyAxisAngle(new THREE.Vector3(0,1,0),rot.rotation.y);
+  const shift=new THREE.Group(); shift.position.set(-v.x,-v.y,-v.z); shift.add(rot);
+  const outer=new THREE.Group(); outer.add(shift); outer.userData.real=true;
+  return outer;
+}
+function idbOpen(){
+  return new Promise(function(ok,fail){
+    if(!window.indexedDB){fail(new Error('IndexedDB tidak ada'));return;}
+    const rq=indexedDB.open('banding-mobil',1);
+    rq.onupgradeneeded=function(){rq.result.createObjectStore('cars',{keyPath:'id'});};
+    rq.onsuccess=function(){ok(rq.result);}; rq.onerror=function(){fail(rq.error);};
+  });
+}
+function idbTx(mode,fn){return idbOpen().then(db=>new Promise(function(ok,fail){const tx=db.transaction('cars',mode);const st=tx.objectStore('cars');const rq=fn(st);tx.oncomplete=function(){ok(rq&&rq.result);};tx.onerror=function(){fail(tx.error);};}));}
+const idbAll=()=>idbTx('readonly',st=>st.getAll());
+const idbGet=k=>idbTx('readonly',st=>st.get(k));
+const idbPut=v=>idbTx('readwrite',st=>st.put(v));
+const idbDel=k=>idbTx('readwrite',st=>st.delete(k));
+const escRe=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function canonBrand(b){
+  if(!b) return b;
+  const hit=[...new Set(CARS.map(c=>c.brand))].find(x=>x.toLowerCase()===b.toLowerCase());
+  return hit||b;
+}
+// Warna resmi dealer untuk mobil yang ditambahkan sendiri lewat web (dicocokkan dari namanya)
+const CUSTOM_COLORS=[
+  [/fortuner/,[{n:'Platinum White Pearl',c:'#E8E7E3'},{n:'Super White II',c:'#F2F2F0'},{n:'Silver Metallic',c:'#B3B6BA'},{n:'Gray Metallic',c:'#5E6266'},{n:'Attitude Black Mica',c:'#0D0D0F'}]],
+  [/ioniq5(?!n)/,[{n:'Optic White',c:'#ECECEA'},{n:'Magnetic Silver Metallic',c:'#A7AAAD'},{n:'Titan Gray Metallic',c:'#55585C'},{n:'Gravity Gold Matte',c:'#8C836E'},{n:'Midnight Black Pearl',c:'#0D0D10'}]]
+];
+function applyCustom(rec){
+  const m=rec.meta; let id;
+  if(m.brand){
+    const nb=canonBrand(m.brand);
+    if(m.name&&m.name.toLowerCase().indexOf(m.brand.toLowerCase()+' ')===0) m.name=nb+m.name.slice(m.brand.length);
+    m.brand=nb;
+  }
+  // Mobil tambahan yang sudah ada sebagai mobil bawaan (merek + nama sama) tidak ditampilkan dua kali.
+  if(!m.replaces){
+    const nm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(CARS.some(c=>!c.custom&&c.brand===m.brand&&nm(c.name)===nm(m.name))) return;
+  }
+  if(m.replaces&&BY[m.replaces]){
+    id=m.replaces; const t=BY[id];
+    ['p','l','t','wb','gc','pr','note'].forEach(k=>{if(m[k]!=null&&!(Array.isArray(m[k])&&!m[k].length)) t[k]=m[k];});
+  }else{
+    id=rec.id;
+    const car={id,brand:m.brand,name:m.name,p:m.p,l:m.l,t:m.t,wb:m.wb,gc:m.gc,pr:m.pr&&m.pr.length?m.pr:[],note:m.note||'',custom:true};
+    if(m.brand==='Lainnya'&&m.make) car.make=m.make;
+    CARS.push(car); BY[id]=car;
+  }
+  TYPE[id]=m.type||TYPE[id]||'sedan';
+  REAL[id]={custom:true,key:rec.id,replaces:m.replaces||null,front:rec.model.front,mn:rec.model.mn,mx:rec.model.mx,bodyW:rec.model.bodyW,
+    paint:rec.model.paint?new RegExp('^'+escRe(rec.model.paint)+'$'):null};
+  const key=String(m.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const cc=CUSTOM_COLORS.find(x=>x[0].test(key));
+  if(cc){REAL[id].colors=cc[1];REAL[id].recolor0=true;}
+  delete realCache[id];
+}
+function loadCustomCars(){
+  return idbAll().then(function(list){
+    (list||[]).sort((a,b)=>a.created-b.created).forEach(applyCustom);
+    computeBrands(); computeRange();
+    S.sel=S.sel.filter(id=>BY[id]);
+    renderAll();
+  }).catch(function(e){console.warn('Penyimpanan lokal tidak tersedia',e);});
+}
+
+// ----- Dialog tambah mobil -----
+const AD={scene:null,file:null,mats:[],orig:new Map(),pv:null};
+function fmtNum(n){return n==null?'':String(n);}
+function fillFor(){
+  $('fFor').innerHTML='<option value="">Mobil baru</option>'+CARS.filter(c=>!c.custom).map(c=>'<option value="'+c.id+'">Ganti model: '+c.name+'</option>').join('');
+}
+function openAdd(){
+  fillFor(); $('addForm').reset(); $('adErr').textContent=''; $('pvInfo').textContent='';
+  $('fPaint').innerHTML='<option value="">Pilih file dulu</option>';
+  AD.scene=null; AD.file=null; AD.mats=[]; AD.orig.clear(); AD.ratio=null; AD.est=null; pvClear();
+  $('fL').placeholder=''; $('fT').placeholder='';
+  $('pvEmpty').hidden=false; $('pvFront').hidden=true;
+  const d=$('addDlg'); if(d.showModal) d.showModal(); else d.setAttribute('open','');
+}
+function closeAdd(){const d=$('addDlg'); if(d.close) d.close(); else d.removeAttribute('open'); pvDispose();}
+function pvInit(){
+  if(AD.pv) return AD.pv;
+  const box=$('prev3d');
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  box.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  if(THREE.RoomEnvironment){try{scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new THREE.RoomEnvironment(),0.04).texture;}catch(e){}}
+  scene.add(new THREE.HemisphereLight(0xffffff,0x223344,0.5));
+  const cam=new THREE.PerspectiveCamera(30,1,0.01,1000);
+  const holder=new THREE.Group(); scene.add(holder);
+  const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,0),1,0xff4141,0.25,0.15); scene.add(arrow);
+  let raf=0;
+  function size(){const w=box.clientWidth||400,h=box.clientHeight||250;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+  function loop(){raf=requestAnimationFrame(loop);renderer.render(scene,cam);}
+  size(); loop();
+  AD.pv={renderer,scene,cam,holder,arrow,size,stop:()=>cancelAnimationFrame(raf)};
+  return AD.pv;
+}
+function pvClear(){if(AD.pv){while(AD.pv.holder.children.length)AD.pv.holder.remove(AD.pv.holder.children[0]);}}
+function pvDispose(){if(AD.pv){AD.pv.stop();try{AD.pv.renderer.dispose();AD.pv.renderer.forceContextLoss();}catch(e){}AD.pv.renderer.domElement.remove();AD.pv=null;}}
+function modelBox(scene,paintName){
+  scene.updateMatrixWorld(true);
+  const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity],v=new THREE.Vector3();
+  const pts=[];
+  scene.traverse(function(n){
+    if(!n.isMesh||!n.geometry||!n.geometry.attributes.position) return;
+    const pos=n.geometry.attributes.position, isP=paintName&&n.material&&n.material.name===paintName;
+    const step=Math.max(1,Math.floor(pos.count/40000));
+    // atribut terkuantisasi (normalized) belum di-denormalisasi oleh three.js versi ini
+    const arr=pos.array, dn=!pos.normalized?1:arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:arr instanceof Uint8Array?1/255:1;
+    for(let i=0;i<pos.count;i+=step){
+      v.set(Math.max(pos.getX(i)*dn,-1e30),pos.getY(i)*dn,pos.getZ(i)*dn);
+      if(pos.normalized&&arr instanceof Int16Array){v.x=Math.max(v.x,-1);v.y=Math.max(v.y,-1);v.z=Math.max(v.z,-1);}
+      v.applyMatrix4(n.matrixWorld);
+      if(v.x<mn[0])mn[0]=v.x; if(v.y<mn[1])mn[1]=v.y; if(v.z<mn[2])mn[2]=v.z;
+      if(v.x>mx[0])mx[0]=v.x; if(v.y>mx[1])mx[1]=v.y; if(v.z>mx[2])mx[2]=v.z;
+      if(isP||!paintName) pts.push(v.x,v.y,v.z);
+    }
+  });
+  return {mn,mx,pts};
+}
+function bodyWidth(box,front){
+  // lebar bodi diukur di bawah 55% tinggi supaya spion tidak ikut terhitung
+  const o=front[1]==='x'?2:0, lim=box.mn[1]+0.55*(box.mx[1]-box.mn[1]);
+  let a=Infinity,b=-Infinity;
+  for(let i=0;i<box.pts.length;i+=3){if(box.pts[i+1]<lim){const w=box.pts[i+o];if(w<a)a=w;if(w>b)b=w;}}
+  if(!isFinite(a)) return (box.mx[o]-box.mn[o])*0.94;
+  return b-a;
+}
+function pvShow(){
+  if(!AD.scene) return;
+  const pv=pvInit(); pvClear();
+  const front=$('fFront').value;
+  const box=AD.box, rot=new THREE.Group(); rot.rotation.y=FRONT_ROT[front];
+  const cx=(box.mn[0]+box.mx[0])/2, cy=box.mn[1], cz=(box.mn[2]+box.mx[2])/2;
+  AD.scene.position.set(-cx,-cy,-cz); rot.add(AD.scene); pv.holder.add(rot);
+  const L=Math.max(box.mx[0]-box.mn[0],box.mx[2]-box.mn[2]), Hh=box.mx[1]-box.mn[1];
+  pv.arrow.position.set(L*0.55,Hh*0.5,0); pv.arrow.setLength(L*0.25,L*0.08,L*0.05);
+  pv.size();
+  pv.cam.position.set(L*0.15,Hh*1.6,L*1.9); pv.cam.near=L/200; pv.cam.far=L*50; pv.cam.updateProjectionMatrix();
+  pv.cam.lookAt(L*0.08,Hh*0.4,0);
+  $('pvEmpty').hidden=true; $('pvFront').hidden=false;
+}
+function pvPaint(){
+  AD.orig.forEach((o,m)=>{m.color.copy(o.color);m.map=o.map;if(m.emissive)m.emissive.copy(o.em);m.needsUpdate=true;});
+  const name=$('fPaint').value; if(!name) return;
+  AD.mats.forEach(m=>{if(m.name===name){m.color.set('#ff2bd6');m.map=null;if(m.emissive)m.emissive.set('#3a0030');m.needsUpdate=true;}});
+}
+function guessFront(box){
+  const lx=box.mx[0]-box.mn[0], lz=box.mx[2]-box.mn[2];
+  return lx>lz?'+x':'+z';
+}
+$('fGlb').addEventListener('change',function(){
+  const f=this.files&&this.files[0]; $('adErr').textContent='';
+  if(!f) return;
+  if(!/\.glb$/i.test(f.name)){$('adErr').textContent='File harus berakhiran .glb.';return;}
+  AD.file=f; $('pvInfo').textContent='Membaca '+f.name+' ('+(f.size/1e6).toFixed(1)+' MB)…'; $('pvEmpty').hidden=false; $('pvEmpty').textContent='Membaca model…';
+  f.arrayBuffer().then(function(buf){
+    new THREE.GLTFLoader().parse(buf,'',function(g){
+      const mats=new Map(), count=new Map();
+      g.scene.traverse(function(n){
+        if(!n.isMesh) return;
+        (Array.isArray(n.material)?n.material:[n.material]).forEach(function(m){
+          if(!m) return; if(m.vertexColors){m.vertexColors=false;}
+          const k=m.name||'(tanpa nama)'; if(!m.name) m.name=k;
+          mats.set(m.uuid,m); const tri=(n.geometry.index?n.geometry.index.count:n.geometry.attributes.position.count)/3;
+          count.set(k,(count.get(k)||0)+tri);
+        });
+      });
+      AD.mats=[...mats.values()]; AD.orig.clear();
+      AD.mats.forEach(m=>AD.orig.set(m,{color:m.color.clone(),map:m.map,em:m.emissive?m.emissive.clone():null}));
+      const names=[...count.entries()].sort((a,b)=>b[1]-a[1]);
+      const guess=(names.find(([n])=>/paint|body|carp|car_?paint|cat_?bodi|cp$|_cp_|^cp/i.test(n))||[''])[0];
+      $('fPaint').innerHTML='<option value="">Tidak ada (pakai warna asli)</option>'+names.map(([n,c])=>'<option value="'+n.replace(/"/g,'&quot;')+'">'+n.replace(/</g,'&lt;')+' · '+nf.format(Math.round(c))+' segitiga</option>').join('');
+      $('fPaint').value=guess;
+      AD.scene=g.scene; AD.box=modelBox(g.scene,null);
+      $('fFront').value=guessFront(AD.box);
+      const b=AD.box, dims=[b.mx[0]-b.mn[0],b.mx[1]-b.mn[1],b.mx[2]-b.mn[2]];
+      const len=Math.max(dims[0],dims[2]), wid=Math.min(dims[0],dims[2]);
+      $('pvInfo').textContent='Ukuran di file: '+len.toFixed(3)+' × '+wid.toFixed(3)+' × '+dims[1].toFixed(3)+' (satuan model).';
+      // perbandingan lebar & tinggi terhadap panjang, untuk mengisi otomatis kalau skala model bukan meter
+      const front0=guessFront(b), bw=bodyWidth(b,front0);
+      AD.ratio={w:bw/len,h:dims[1]/len}; estDims();
+      if(len>2.5&&len<7&&!$('fFor').value){ // skala meter
+        if(!$('fP').value) $('fP').value=Math.round(len*1000);
+        if(!$('fT').value) $('fT').value=Math.round(dims[1]*1000);
+      }
+      pvShow(); pvPaint();
+    },function(e){$('adErr').textContent='File tidak bisa dibaca sebagai model .glb.';$('pvEmpty').textContent='Gagal membaca model.';});
+  }).catch(function(){$('adErr').textContent='File tidak bisa dibuka.';});
+});
+$('fFront').addEventListener('change',pvShow);
+// perkiraan lebar & tinggi ditampilkan sebagai teks bantu (placeholder), tidak mengisi kolom, supaya tidak tercampur saat diketik
+function estDims(){
+  const P=Number($('fP').value), ok=AD.ratio&&P>=2000&&!$('fFor').value;
+  AD.est=ok?{l:Math.round(P*AD.ratio.w/10)*10,t:Math.round(P*AD.ratio.h/10)*10}:null;
+  $('fL').placeholder=AD.est?'± '+AD.est.l:''; $('fT').placeholder=AD.est?'± '+AD.est.t:'';
+}
+$('fP').addEventListener('input',estDims);
+$('fPaint').addEventListener('change',pvPaint);
+$('fFor').addEventListener('change',function(){
+  const c=BY[this.value]; const on=!!c;
+  ['fBrand','fName','fType'].forEach(id=>{$(id).disabled=on;});
+  if(on){
+    $('fBrand').value=c.make||c.brand; $('fName').value=c.name; $('fType').value=TYPE[c.id]||'sedan';
+    $('fP').value=fmtNum(c.p); $('fL').value=fmtNum(c.l); $('fT').value=fmtNum(c.t); $('fWb').value=fmtNum(c.wb); $('fGc').value=fmtNum(c.gc);
+    $('fPr1').value=fmtNum(c.pr[0]); $('fPr2').value=c.pr.length>1?fmtNum(c.pr[1]):''; $('fNote').value=c.note||'';
+  }
+});
+$('gNew').addEventListener('click',openAdd);
+$('adClose').addEventListener('click',closeAdd);
+$('adCancel').addEventListener('click',closeAdd);
+$('addDlg').addEventListener('close',pvDispose);
+$('addForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  const err=t=>{$('adErr').textContent=t;};
+  if(!AD.scene||!AD.file) return err('Pilih file model .glb dulu.');
+  const rep=$('fFor').value||null;
+  const num=id=>{const v=$(id).value.trim();return v===''?null:Number(v);};
+  let brand=$('fBrand').value.trim(), name=$('fName').value.trim();
+  estDims();
+  const P=num('fP'),Lw=num('fL')||(AD.est&&AD.est.l)||null;
+  if(!rep&&!brand) return err('Isi merek mobil.');
+  if(!rep&&!name) return err('Isi nama atau tipe mobil.');
+  if(!P||P<2000||P>7000) return err('Panjang harus diisi (2.000–7.000 mm).');
+  if(!Lw||Lw<1200||Lw>2500) return err('Lebar harus diisi (1.200–2.500 mm).');
+  const pr=[num('fPr1'),num('fPr2')].filter(x=>x!=null&&x>0);
+  brand=canonBrand(brand.charAt(0).toUpperCase()+brand.slice(1));
+  let T=num('fT'); if(!T&&AD.est) T=AD.est.t;
+  const meta={replaces:rep,brand:rep?null:brand,name,type:$('fType').value,p:P,l:Lw,t:T,wb:num('fWb'),gc:num('fGc'),pr,note:$('fNote').value.trim()};
+  if(!rep&&name.toLowerCase().indexOf(brand.toLowerCase())!==0&&!['Honda','Toyota'].includes(brand)) meta.name=brand+' '+name;
+  // kembalikan warna asli sebelum mengukur
+  AD.orig.forEach((o,m)=>{m.color.copy(o.color);m.map=o.map;if(m.emissive&&o.em)m.emissive.copy(o.em);});
+  AD.scene.position.set(0,0,0); if(AD.scene.parent) AD.scene.parent.remove(AD.scene);
+  const front=$('fFront').value, paint=$('fPaint').value||null;
+  const box=modelBox(AD.scene,paint);
+  const rec={id:'u'+Date.now(),created:Date.now(),meta,
+    model:{front,mn:box.mn,mx:box.mx,bodyW:bodyWidth(box,front),paint},blob:AD.file};
+  $('adSave').disabled=true; $('adSave').firstElementChild.textContent='Menyimpan…';
+  const old=rep&&REAL[rep]&&REAL[rep].custom?REAL[rep].key:null;
+  idbPut(rec).then(()=>old?idbDel(old):null).then(function(){
+    applyCustom(rec); computeBrands(); computeRange();
+    const id=rep||rec.id; closeAdd(); goCar(id); renderCompare(); gSay((BY[id].name)+' tersimpan di garasi.');
+  }).catch(function(e){err('Gagal menyimpan. Coba pakai Chrome atau Edge terbaru. ('+(e&&e.message||e)+')');})
+  .finally(function(){$('adSave').disabled=false;$('adSave').firstElementChild.textContent='Simpan';});
+});
+let delArmed=false;
+$('gDel').addEventListener('click',function(){
+  const r=REAL[S.cur]; if(!r||!r.custom) return;
+  if(!delArmed){delArmed=true;this.textContent='Yakin? Klik sekali lagi';setTimeout(()=>{delArmed=false;renderGarage(false);},3000);return;}
+  idbDel(r.key).then(()=>location.reload());
+});
+
+function render3d(){
+  if(!T3 && !init3D()) return;
+  const holder=T3.holder;
+  while(holder.children.length){
+    const o=holder.children.pop();
+    if(o.userData.real) continue;
+    o.traverse(function(n){if(n.geometry) n.geometry.dispose();});
+  }
+  if(T3.grid){T3.scene.remove(T3.grid);T3.grid=null;}
+  const cars=sel();
+  if(!cars.length) return;
+  const gap=0.7;
+  const total=cars.reduce(function(a,c){return a+c.l/1000;},0)+gap*(cars.length-1);
+  const maxL=Math.max.apply(null,cars.map(function(c){return c.p/1000;}));
+  let z=-total/2;
+  cars.forEach(function(c,i){
+    const w=c.l/1000;
+    const colr=hexVar('--c'+(i+1));
+    const m=REAL[c.id]?realMesh(c,colr):carMesh3D(c,colr);
+    if(m){m.position.set(0,0,z+w/2);holder.add(m);}
+    z+=w+gap;
+  });
+  const grid=new THREE.GridHelper(40,40,hexVar('--muted'),hexVar('--line'));
+  grid.position.set(maxL/2,0,0); T3.scene.add(grid); T3.grid=grid;
+  T3.controls.target.set(maxL/2,0.7,0);
+  T3.camera.position.set(maxL+3.2,2.8,total/2+4.2);
+  T3.controls.autoRotate=true;
+  T3.size(); T3.controls.update();
+}
+function renderLegend(){
+  $('legend').innerHTML=sel().map((c,i)=>
+    '<li><span class="sw" style="background:'+col(i)+'"></span><span class="n">'+c.name+'</span><span class="d">'+nf.format(c.p)+' × '+nf.format(c.l)+' mm</span></li>'
+  ).join('');
+}
+
+function delta(c,ref,k){
+  if(c===ref||c[k]==null||ref[k]==null) return '';
+  const d=(c[k]-ref[k])/10;
+  if(d===0) return '<span class="delta">sama dengan acuan</span>';
+  return '<span class="delta">'+(d>0?'+':'−')+f1(Math.abs(d))+' cm</span>';
+}
+function renderTable(){
+  const cars=sel();
+  if(!cars.length){$('tabel').innerHTML='<p class="empty">Pilih minimal satu mobil.</p>';return;}
+  const ref=cars[0];
+  const rows=[['Panjang','p'],['Lebar','l'],['Tinggi','t'],['Jarak sumbu roda','wb'],['Ground clearance','gc']];
+  let h='<table><thead><tr><th scope="col"></th>'+cars.map((c,i)=>
+    '<th scope="col"><span class="sw" style="background:'+col(i)+';display:inline-block;margin-right:6px;vertical-align:-2px"></span>'+c.name+(i===0?'<span class="ref">acuan</span>':'')+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(r=>{
+    h+='<tr><th scope="row">'+r[0]+'</th>'+cars.map(c=>'<td>'+mm(c[r[1]])+(r[1]==='gc'?'':delta(c,ref,r[1]))+'</td>').join('')+'</tr>';
+  });
+  h+='<tr><th scope="row">Harga</th>'+cars.map(c=>'<td>'+price(c)+(c.note?'<span class="delta">'+c.note+'</span>':'')+'</td>').join('')+'</tr>';
+  h+='</tbody></table>';
+  // versi HP: satu kartu per mobil
+  h+='<div class="mcards">'+cars.map((c,i)=>'<div class="mcard"><h3><span class="sw" style="background:'+col(i)+'"></span>'+c.name+(i===0?'<span class="ref">acuan</span>':'')+'</h3><dl>'+
+    rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+mm(c[r[1]])+(r[1]==='gc'?'':delta(c,ref,r[1]))+'</dd>').join('')+
+    '<dt>Harga</dt><dd>'+price(c)+'</dd></dl></div>').join('')+'</div>';
+  $('tabel').innerHTML=h;
+}
+
+function gangStat(lebar,gang){
+  const sisa=gang-lebar/1000;
+  if(sisa>=1.0) return {k:'ok',t:'Aman',sisa};
+  if(sisa>=0.6) return {k:'pas',t:'Pas-pasan',sisa};
+  if(sisa>=0.3) return {k:'sempit',t:'Sempit',sisa};
+  return {k:'tidak',t:'Tidak muat',sisa};
+}
+function renderRumah(){
+  $('gangOut').textContent=f1(S.gang)+' m';
+  $('halOut').textContent=f1(S.halaman)+' m';
+  const cars=sel();
+  if(!cars.length){$('rumah').innerHTML='<p class="empty">Pilih minimal satu mobil.</p>';return;}
+  const widest=Math.max(...cars.map(c=>c.l))/1000;
+  const total=Math.max(S.gang,widest)+0.8;
+  const gl=(total-S.gang)/2/total*100, gw=S.gang/total*100;
+  $('rumah').innerHTML=cars.map((c,i)=>{
+    const st=gangStat(c.l,S.gang);
+    const cw=c.l/1000/total*100, cl=(100-cw)/2;
+    const sisaSisi=st.sisa/2;
+    const sub=st.sisa>0?'sisa '+f2(sisaSisi)+' m tiap sisi':'lebih lebar '+f2(Math.abs(st.sisa))+' m dari gang';
+    const need=c.p/1000+0.5, kurang=need-S.halaman;
+    const park=kurang<=0?'Parkir: muat':'Parkir: kurang '+nf.format(Math.ceil(kurang*100))+' cm';
+    return '<div class="row"><div class="nm">'+c.name+'<small>lebar '+nf.format(c.l)+' mm · panjang '+nf.format(c.p)+' mm</small></div>'+
+      '<div class="lane" role="img" aria-label="'+c.name+' di gang '+f1(S.gang)+' m: '+st.t+'"><div class="road" style="left:'+gl+'%;width:'+gw+'%"></div><div class="carbar" style="left:'+cl+'%;width:'+cw+'%;background:'+col(i)+'"></div></div>'+
+      '<div class="res"><span class="pill '+st.k+'">'+st.t+'</span><span class="sub">'+sub+'</span><span class="sub">'+park+'</span></div></div>';
+  }).join('');
+}
+
+function renderCompare(){} // bagian perbandingan sudah dihapus
+function renderAll(){renderGarage(true);renderCompare();}
+
+$('brands').addEventListener('click',e=>{const b=e.target.closest('.brand');if(!b)return;S.brand=b.dataset.brand;goCar(brandCars(S.brand)[0].id);});
+$('brands').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();let i=BRANDS.indexOf(S.brand);i=(i+(e.key==='ArrowRight'?1:-1)+BRANDS.length)%BRANDS.length;
+  S.brand=BRANDS[i];goCar(brandCars(S.brand)[0].id);$('brands').querySelector('[data-brand="'+S.brand+'"]').focus();
+});
+$('gPrev').addEventListener('click',()=>step(-1));
+// Layar penuh: tidak semua tampilan mengizinkan, jadi tombol hanya muncul bila didukung dan penolakan diabaikan
+(function(){
+  const b=$('gFs'), el=document.documentElement;
+  if(!(document.fullscreenEnabled&&el.requestFullscreen)) return;
+  b.hidden=false;
+  const sync=()=>{b.textContent=document.fullscreenElement?'✕ Keluar layar penuh':'⛶ Layar penuh';};
+  b.addEventListener('click',()=>{
+    const pr=document.fullscreenElement?document.exitFullscreen():el.requestFullscreen();
+    if(pr&&pr.catch) pr.catch(()=>{b.hidden=true;});
+  });
+  document.addEventListener('fullscreenchange',()=>{sync();if(G3)G3.size();if(T3)T3.size();});
+  sync();
+})();
+$('gNext').addEventListener('click',()=>step(1));
+$('gStrip').addEventListener('click',e=>{const b=e.target.closest('.g-card');if(b)goCar(b.dataset.id);});
+$('gAdd').addEventListener('click',()=>toggleCompare(S.cur));
+$('gInfo').addEventListener('click',()=>{const w=$('infoWrap');w.hidden=!w.hidden;$('gInfo').textContent=w.hidden?'ⓘ Info':'✕ Tutup info';if(!w.hidden)w.scrollIntoView({behavior:'smooth'});});
+$('gColors').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(!b)return;PAINT[S.cur]=+b.dataset.ci;renderGarage(false);});
+$('cmps').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)toggleCompare(b.dataset.rm);});
+$('stage3d').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);});
+computeBrands();
+renderAll();
+loadCustomCars();
+</script>
+
+</body>
+</html>
